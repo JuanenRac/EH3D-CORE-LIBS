@@ -20,9 +20,9 @@ The codes are the constants of `eh3d_parser_common::codes` (re-exported by the t
 | `incremental-unsupported` | G-code, Excellon | Error | Incremental coordinates that the reader cannot follow (G-code `G91`; in Excellon, an `ICI` that is neither `ON` nor `OFF`). The Gerber and Excellon readers follow `G91`, `FS ... I` and `ICI,ON` with a `deprecated-command` warning. |
 | `deprecated-command` | Gerber, Excellon | Info or Warning | A deprecated command that was ignored or read as its replacement (in Gerber also the image parameters `IP`, `OF`, `SF`, `MI`, `IR`, `AS` and incremental coordinates; in Excellon `G91` and `ICI,ON`). |
 | `command-ignored` | Gerber, Excellon | Info or Warning | A known command with no effect on the result was ignored. In Excellon also a zero set (`G92`, `G93`) at zero, and the position written on the end line (`M00`, `M30` with X or Y), which is not a hole (Warning). |
-| `too-many-diagnostics` | Gerber, Excellon | Error | The file has more diagnostics than the reader keeps (100000); the rest are dropped. The notices `format-assumed`, `zeros-assumed` and the limit that stopped the reading are kept anyway. |
+| `too-many-diagnostics` | Gerber, Excellon | Error | The file has more diagnostics than the reader keeps (100000); the rest are dropped. The notices `format-assumed`, `zeros-assumed`, `drill-mode-assumed` and the limit that stopped the reading are kept anyway. |
 | `command-unsupported` | Gerber | Warning | A known command with no effect on the geometry that was ignored. |
-| `geometry-command-unsupported` | Gerber, Excellon | Error | A command that changes the geometry and is not supported (in Excellon, a repeat `R<n>`, a pattern offset `M02` with a coordinate, or a zero set `G92`/`G93` away from zero): in Gerber, the deprecated knock-out (`KO`) and plot film (`PF`) commands. |
+| `geometry-command-unsupported` | Gerber, Excellon | Error | A command that changes the geometry and is not supported (in Excellon, a repeat `R<n>`, a pattern offset `M02` with a coordinate, a zero set `G92`/`G93` away from zero, swapped or mirrored axes `M70`/`M80`/`M90`, or a route of limited depth `M14`): in Gerber, the deprecated knock-out (`KO`) and plot film (`PF`) commands. |
 | `unknown-command` | Gerber | Warning | An extended command the reader does not know. |
 | `input-not-utf8` | all (`parse_bytes`) | Warning | The bytes are not UTF-8 and were read as Latin-1. |
 | `extended-unclosed` | Gerber | Error | An extended command starting with `%` is never closed. |
@@ -88,8 +88,8 @@ The codes are the constants of `eh3d_parser_common::codes` (re-exported by the t
 | `word-number-invalid` | G-code | Error | A word has no valid number. |
 | `character-ignored` | G-code, Gerber, Excellon | Error or Warning | A character that is not part of the language was left out, so the line was not read as written (in G-code, a line with only `%`, the start and end of a program, is not reported). In Gerber and Excellon, what stands before the first letter of a block or line (a warning in Excellon when it holds no digit). |
 | `plane-unsupported` | G-code | Error | Only the XY plane is supported for arcs: after `G18` or `G19` an arc is drawn as a line. |
-| `cutter-compensation-unsupported` | G-code | Error | `G41` / `G42` are not supported. |
-| `canned-cycle-unsupported` | G-code | Error | Canned cycles are not supported. |
+| `cutter-compensation-unsupported` | G-code, Excellon | Error | `G41` / `G42` are not supported (an Excellon route is kept as it is written). |
+| `canned-cycle-unsupported` | G-code, Excellon | Error | Canned cycles are not supported. In Excellon `G32`, `G33`, `G82`, `G83`, `G84`, `G87`, `M97` and `M98`: no hole is made at their position. |
 | `position-untracked` | G-code | Warning | A command was read but its effect on the position is not tracked. |
 | `negative-feed` | G-code | Error | A negative feed rate was ignored. |
 | `negative-spindle` | G-code | Error | A negative spindle speed was ignored. |
@@ -111,6 +111,7 @@ The codes are the constants of `eh3d_parser_common::codes` (re-exported by the t
 | `word-repeated` | G-code, Gerber, Excellon | Error | A word written twice on a line, or two codes of the same group (`G0 G1`, `G20 G21`, `G90 G91`, `M3 M5`): the controller refuses the line. In Gerber (X, Y, I, J, D) and Excellon (X, Y, A, I, J) the last one is used. |
 | `format-assumed` | Excellon | Warning | A coordinate without a point of a file that declares no format (`FILE_FORMAT` comment or number mask) was read with the format supposed: 2.4 in inches, 3.3 in millimetres. The holes may be at another scale. Given once, at the first such coordinate that is not zero. An error after `refuse_assumptions`. |
 | `zeros-assumed` | Excellon | Warning | A coordinate with fewer digits than its format, in a file that declares no zero suppression (`TZ`, `LZ`), was read with the leading zeros left out. Given once. An error after `refuse_assumptions`. |
+| `drill-mode-assumed` | Excellon | Warning | A position after a route with no `G05` was read as a hole; a machine that stays in route mode would not drill it. Given once. An error after `refuse_assumptions`. |
 | `units-conflict` | Gerber, Excellon | Error | The file declares two different units; the last ones are used. |
 | `format-redefined` | Gerber | Error | A second `FS` declares another format; the new one is used from there on. |
 
@@ -131,7 +132,7 @@ Both readers did the same thing before (leave `units: None`, no notice); the onl
 
 Many drill files write integers (`X15000Y5000`) and say neither how many digits stand on each side of the point nor which zeros are left out. The reader still reads them, as before (2.4 in inches, 3.3 in millimetres, leading zeros left out), and says so with `format-assumed` and `zeros-assumed`. Both are warnings, so `is_clean()` does not change. A coordinate with a point, and a zero, mean the same under any format and give no notice; so does a coordinate with all the digits of its format as far as the zeros go. What the caller gives in `ExcellonDefaults` (`default_format`, `default_zeros`) is the choice of the caller and is not told.
 
-A program that moves a machine with what it reads calls `ExcellonFile::refuse_assumptions()`: the two notices, and `units-missing` when there is something to place, become errors. `ExcellonFile::assumptions()` lists them to show them to a person. A caller that knows the format passes it to `parse_with_format`.
+A program that moves a machine with what it reads calls `ExcellonFile::refuse_assumptions()`: the two notices, `drill-mode-assumed`, and `units-missing` when there is something to place, become errors. `ExcellonFile::assumptions()` lists them to show them to a person. A caller that knows the format passes it to `parse_with_format`.
 
 `parse_with_units` supposes the format of the units given for a file that declares none (2.4 for inches).
 

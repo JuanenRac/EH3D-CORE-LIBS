@@ -186,6 +186,7 @@ pub mod codes {
         // what the file leaves to be supposed, or says twice
         FORMAT_ASSUMED = "format-assumed",
         ZEROS_ASSUMED = "zeros-assumed",
+        DRILL_MODE_ASSUMED = "drill-mode-assumed",
         UNITS_CONFLICT = "units-conflict",
         FORMAT_REDEFINED = "format-redefined",
     }

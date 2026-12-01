@@ -400,3 +400,32 @@ fn the_hole_of_a_standard_aperture_is_said_and_makes_the_scene_lossy() {
     let s = from_gerber(&eh3d_parser_gerber::parse(solid));
     assert!(s.notes.is_empty(), "{:?}", s.notes);
 }
+
+#[test]
+fn the_parameters_of_the_whole_image_are_noted_as_not_applied() {
+    let plain = from_gerber(&eh3d_parser_gerber::parse(COPPER));
+    assert!(
+        !plain.notes.iter().any(|n| n.contains("image")),
+        "{:?}",
+        plain.notes
+    );
+    for (command, note) in [
+        ("%IPNEG*%", "a negative image is drawn as positive"),
+        (
+            "%OFA1.0B0*%",
+            "the offset, scale, mirror, turn or axis exchange of the whole image is not applied",
+        ),
+        (
+            "%MIA1B0*%",
+            "the offset, scale, mirror, turn or axis exchange of the whole image is not applied",
+        ),
+    ] {
+        let text = COPPER.replace("D10*\n", &format!("{command}\nD10*\n"));
+        let scene = from_gerber(&eh3d_parser_gerber::parse(&text));
+        assert!(
+            scene.notes.iter().any(|n| n == note),
+            "{command}: {:?}",
+            scene.notes
+        );
+    }
+}

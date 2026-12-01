@@ -71,7 +71,7 @@ fn a_block_flashed_twice_makes_two_groups_and_the_state_of_the_file_is_not_chang
 }
 
 #[test]
-fn blocks_nest_and_the_inner_polarity_stays_inside_its_group() {
+fn blocks_nest_and_every_item_keeps_the_polarity_and_the_group_of_its_block() {
     let text = format!(
         "{HEAD}%ADD10R,1X1*%\n%ABD11*%\nD10*\nX0Y0D03*\n%LPC*%\nX0Y0D03*\n%AB*%\n%ABD12*%\nD11*\nX0Y0D03*\nX20000Y0D03*\n%AB*%\nD12*\nX0Y0D03*\nM02*\n"
     );
@@ -90,10 +90,7 @@ fn blocks_nest_and_the_inner_polarity_stays_inside_its_group() {
         .iter()
         .filter(|i| i.polarity == Polarity::Clear)
         .count();
-    assert_eq!(
-        clear, 2,
-        "the clear flash of each copy of D11 stays in its group"
-    );
+    assert_eq!(clear, 2, "each copy of D11 has its clear flash");
     assert!(image.items.iter().all(|i| i.group.is_some()));
     let second = image
         .items
@@ -105,6 +102,72 @@ fn blocks_nest_and_the_inner_polarity_stays_inside_its_group() {
         })
         .collect::<Vec<_>>();
     assert_eq!(second, vec![(2.0, 0.0), (2.0, 0.0)]);
+}
+
+/// The polarity of every item, as it is drawn.
+fn drawn(text: &str) -> Vec<Polarity> {
+    let file = parse(text);
+    assert!(file.is_clean(), "{:?}", file.diagnostics);
+    let image = resolve(&file);
+    image.items.iter().map(|i| image.polarity_of(i)).collect()
+}
+
+#[test]
+fn a_block_flashed_clear_turns_over_the_polarity_of_everything_in_it_through_every_level() {
+    use Polarity::{Clear, Dark};
+    let blocks = format!(
+        "{HEAD}%ADD10R,1X1*%\n%ABD11*%\nD10*\nX0Y0D03*\n%LPC*%\nX0Y0D03*\n%LPD*%\n%AB*%\n%ABD12*%\n%LPC*%\nD11*\nX0Y0D03*\n%LPD*%\n%AB*%\nD12*\n"
+    );
+    // D11 is flashed clear inside D12: turned over once
+    assert_eq!(drawn(&format!("{blocks}X0Y0D03*\nM02*\n")), [Clear, Dark]);
+    // and D12 flashed clear turns it over again
+    assert_eq!(
+        drawn(&format!("{blocks}%LPC*%\nX0Y0D03*\nM02*\n")),
+        [Dark, Clear]
+    );
+}
+
+#[test]
+fn the_pen_of_a_draw_follows_the_scale_and_turn_loaded_for_the_aperture() {
+    let file = parse(&format!(
+        "{HEAD}%ADD10R,1X0.2*%\nD10*\n%LS2*%\n%LR90*%\nX0Y0D02*\nX100000Y0D01*\nM02*\n"
+    ));
+    let image = resolve(&file);
+    match &image.items[0].shape {
+        Shape::Stroke { from, to, pen, .. } => {
+            // the path is where the file says; only the pen is turned and scaled
+            assert_eq!((*from, *to), ((0.0, 0.0), (10.0, 0.0)));
+            assert_eq!(pen.apply((0.5, 0.0)), (0.0, 1.0));
+        }
+        other => panic!("{other:?}"),
+    }
+    assert!(
+        bounds_close(image.bounds(&file), [-0.2, -1.0, 10.2, 1.0]),
+        "{:?}",
+        image.bounds(&file)
+    );
+}
+
+#[test]
+fn the_copies_of_a_repeat_go_along_y_first_and_are_all_the_same() {
+    let file = parse(&format!(
+        "{HEAD}%ADD10C,1*%\nD10*\n%SRX2Y2I10J20*%\nX0Y0D03*\n%LPC*%\nX5000Y0D03*\n%SR*%\n%LPD*%\nM02*\n"
+    ));
+    assert!(file.is_clean(), "{:?}", file.diagnostics);
+    let image = resolve(&file);
+    let got: Vec<((f64, f64), Polarity)> = image
+        .items
+        .iter()
+        .map(|i| match &i.shape {
+            Shape::Flash { transform, .. } => (transform.apply((0.0, 0.0)), image.polarity_of(i)),
+            other => panic!("{other:?}"),
+        })
+        .collect();
+    let want: Vec<((f64, f64), Polarity)> = [(0.0, 0.0), (0.0, 20.0), (10.0, 0.0), (10.0, 20.0)]
+        .iter()
+        .flat_map(|&(x, y)| [((x, y), Polarity::Dark), ((x + 0.5, y), Polarity::Clear)])
+        .collect();
+    assert_eq!(got, want);
 }
 
 #[test]

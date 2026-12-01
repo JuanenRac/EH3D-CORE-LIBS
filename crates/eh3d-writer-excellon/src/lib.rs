@@ -329,6 +329,10 @@ pub fn write(file: &ExcellonFile, options: &ExcellonOptions) -> Result<String, W
             }
             out.push_str("M16\n");
         }
+        // back to drilling: without it the holes of the next tool would be positions of the route mode
+        if file.routes.iter().any(|r| r.tool == Some(tool)) {
+            out.push_str("G05\n");
+        }
     }
     out.push_str("M30\n");
     Ok(out)

@@ -20,7 +20,7 @@ for item in &image.items {
 }
 ```
 
-An item says its polarity and its group. The items of one group (one flash of a block aperture) are composed first and the result is added with the polarity the group was flashed with; an item with no group belongs to the layer. A negative image (`Image::negative`) means the items are the clear part of the layer.
+The layer is composed by drawing the items one after another with the polarity that `Image::polarity_of` gives: dark adds and clear takes away everything under it, also what a block aperture drew over what was outside it. `Item::polarity` is the polarity inside its block; a flash of a block with clear polarity turns over everything in it, through every level, and `polarity_of` does that. A group says which flash of a block an item comes from and is not composed on its own. The copies of a step and repeat come along Y first and then along X, and the pen of a draw carries the mirror, turn and scale loaded for its aperture. A negative image (`Image::negative`) means the items are the clear part of the layer.
 
 ## What each part gives
 
@@ -48,6 +48,6 @@ An item says its polarity and its group. The items of one group (one flash of a 
 ## What a program must still do itself
 
 * Draw the apertures: the readers give the aperture of each flash and stroke, not a polygon. `eh3d-geometry::scene` has a simple conversion to shapes; a viewer that needs holes in apertures, clear polarity or the full macros makes its own from `Image` and `macros::evaluate`.
-* Compose the polarity (dark and clear, and the groups).
+* Compose the polarity (dark adds, clear takes away, in the order of the items).
 * Decide what to do with a file that has errors: `GerberFile::is_clean()` and the diagnostics say what was lost.
 * Decide what to do with a drill file whose scale was supposed: `ExcellonFile::assumptions()` lists the notices and `ExcellonFile::refuse_assumptions()` turns them into errors. A program that drills what it reads should do one of the two.
