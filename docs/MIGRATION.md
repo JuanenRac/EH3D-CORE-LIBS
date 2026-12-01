@@ -30,7 +30,7 @@ The suite has three readers of Gerber files: the one in this repository, `phoeni
 
 ## EH3D-GERBERVIEWER
 
-* The viewer needs the shapes. Use `image::resolve` for the list and `eh3d-geometry` for the conversion of apertures and macros to shapes (`macros::evaluate` gives every primitive, including the moire and the thermal, with their exposure); clear polarity and groups are composed by the viewer.
+* The viewer needs the shapes. Use `image::resolve` for the list and `eh3d-geometry` for the conversion of apertures and macros to shapes (`macros::evaluate` gives every primitive, including the moire and the thermal, with their exposure); clear polarity is composed by the viewer in the order of the items, with `Image::polarity_of`.
 * The viewer has the rendering of its own (WebGL2 in the browser, a native one for the desktop); the reader does not change that. The adapter is the function that turns an `Image` into the scene of the renderer.
 * Pay attention to: very large files (the limits in `ParseLimits` and `ResolveLimits` are the ones to show the person when a file is cut), the hairline pens (kept and counted by `Image::hairlines`), and the report of what could not be drawn (the diagnostics with their lines, shown with `eh3d_parser_common::i18n::localize` in the language of the person).
 

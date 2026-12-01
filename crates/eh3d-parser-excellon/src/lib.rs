@@ -220,8 +220,8 @@ impl ExcellonFile {
     }
 
     /// The notices of what the reader had to suppose to place the holes: the coordinate format
-    /// (`format-assumed`), the zero suppression (`zeros-assumed`) and, when the file has holes, slots or routes,
-    /// the units (`units-missing`). Empty when every position follows from what the file or the caller says.
+    /// (`format-assumed`), the zero suppression (`zeros-assumed`), the return to drilling after a route with no
+    /// `G05` (`drill-mode-assumed`) and, when the file has holes, slots or routes, the units (`units-missing`). Empty when every position follows from what the file or the caller says.
     pub fn assumptions(&self) -> impl Iterator<Item = &Diagnostic> {
         let drawn = self.has_positions();
         self.diagnostics
@@ -278,6 +278,7 @@ impl ExcellonFile {
 fn is_assumption(code: &str, drawn: bool) -> bool {
     code == codes::FORMAT_ASSUMED
         || code == codes::ZEROS_ASSUMED
+        || code == codes::DRILL_MODE_ASSUMED
         || (drawn && code == codes::UNITS_MISSING)
 }
 
@@ -288,6 +289,7 @@ struct State {
     declared: Option<Units>,
     format_told: bool,
     zeros_told: bool,
+    drill_mode_told: bool,
     diagnostics_cut: bool,
     header: bool,
     tool: Option<u32>,
@@ -525,6 +527,7 @@ fn parse_inner(text: &str, defaults: &ExcellonDefaults, limits: &ExcellonLimits)
         declared: None,
         format_told: false,
         zeros_told: false,
+        drill_mode_told: false,
         diagnostics_cut: false,
         mode: RouteMode::Linear,
         incremental: false,
@@ -964,6 +967,23 @@ fn body_line(st: &mut State, upper: &str, line: usize) {
             ),
         );
     }
+    // A canned shape, pattern or text: its X and Y are not a hole, and a hole there would be drilled where the
+    // file asks for something else.
+    let canned_text = ["M97", "M98"]
+        .iter()
+        .any(|code| upper.trim_start().starts_with(code));
+    let canned_shape = words
+        .iter()
+        .any(|(l, d)| *l == 'G' && matches!(d.parse::<u32>(), Ok(32 | 33 | 82 | 83 | 84 | 87)));
+    if canned_text || canned_shape {
+        st.diag(
+            line,
+            Severity::Error,
+            codes::CANNED_CYCLE_UNSUPPORTED,
+            "a canned circle, slot, pattern or text is not supported: what it cuts or drills is missing",
+        );
+        return;
+    }
     let (mut x, mut y) = (None, None);
     let (mut radius, mut arc_i, mut arc_j) = (None, None, None);
     let mut g: Option<u32> = None;
@@ -1023,6 +1043,14 @@ fn body_line(st: &mut State, upper: &str, line: usize) {
                 }
                 // a zero set: judged after the words of the line are read
                 Ok(92 | 93) => {}
+                // compensation off, which is how the file is read
+                Ok(40) => {}
+                Ok(41 | 42) => st.diag(
+                    line,
+                    Severity::Error,
+                    codes::CUTTER_COMPENSATION_UNSUPPORTED,
+                    "cutter compensation (G41, G42) is not applied: a route is kept as it is written",
+                ),
                 _ => st.diag(
                     line,
                     Severity::Warning,
@@ -1041,10 +1069,23 @@ fn body_line(st: &mut State, upper: &str, line: usize) {
                         arcs: Vec::new(),
                     });
                 }
-                Ok(16) => {
+                // both lift the tool, with or without clamping
+                Ok(16 | 17) => {
                     st.route_down = false;
                     st.finish_route();
                 }
+                Ok(14) => st.diag(
+                    line,
+                    Severity::Error,
+                    codes::GEOMETRY_COMMAND_UNSUPPORTED,
+                    "a route with limited depth (M14) is not supported: it is missing",
+                ),
+                Ok(70 | 80 | 90) => st.diag(
+                    line,
+                    Severity::Error,
+                    codes::GEOMETRY_COMMAND_UNSUPPORTED,
+                    format!("M{digits} (axes swapped or mirrored) is not applied: the positions are as written"),
+                ),
                 Ok(0 | 1) => {}
                 Ok(71) => st.declare_units(Units::Millimetres, line),
                 Ok(72) => st.declare_units(Units::Inches, line),
@@ -1218,6 +1259,17 @@ fn body_line(st: &mut State, upper: &str, line: usize) {
     }
     if !st.count_item(line) {
         return;
+    }
+    // still in route mode (no `G05` since the route) and no motion code: read as a hole, which a machine that
+    // keeps the route mode would not drill
+    if st.routing && !st.drill_mode_told {
+        st.drill_mode_told = true;
+        st.keep(
+            line,
+            Severity::Warning,
+            codes::DRILL_MODE_ASSUMED,
+            "a position after a route with no G05 is read as a hole",
+        );
     }
     match st.tool {
         Some(tool) if st.file.tools.contains_key(&tool) => {

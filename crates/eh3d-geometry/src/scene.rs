@@ -304,6 +304,16 @@ pub fn from_gerber_with(file: &GerberFile, options: &SceneOptions) -> Scene {
     let mut aperture: Option<&Aperture> = None;
     let mut region: Option<Vec<(f64, f64)>> = None;
     let p = |pt: &Point| (pt.x * k, pt.y * k);
+    if file.image.negative {
+        scene.note("a negative image is drawn as positive");
+    }
+    if eh3d_parser_gerber::image::image_transform(file)
+        != eh3d_parser_gerber::image::Affine::IDENTITY
+    {
+        scene.note(
+            "the offset, scale, mirror, turn or axis exchange of the whole image is not applied",
+        );
+    }
     for c in &file.commands {
         match &c.op {
             Operation::SelectAperture(n) => aperture = file.apertures.get(n),

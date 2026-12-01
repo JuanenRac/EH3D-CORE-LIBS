@@ -8,15 +8,24 @@
 //! draws or machines a layer needs only this list.
 //!
 //! What it does **not** do: it does not draw (the apertures stay numbers: [`Shape::Flash`] says which aperture and
-//! where), it does not compose the polarity (each item says whether it is dark or clear and the group it belongs to)
-//! and it does not flatten arcs (see [`crate::arc`]).
+//! where), it does not compose the layer (dark adds and clear takes away, in the order of [`Image::items`]) and it
+//! does not flatten arcs (see [`crate::arc`]).
 //!
-//! # Groups
+//! # Polarity, blocks and groups
 //!
-//! A block aperture is composed on its own and then added to the layer with the polarity it was flashed with. The
-//! items of one flash of a block share a [`Group`]: draw the items of a group in order (dark adds, clear removes
-//! inside the group), and then add the result to the layer as the group's polarity says. A group may be inside
-//! another group (`parent`). An item with `group == None` belongs to the layer.
+//! A block aperture is **not** composed on its own: by the Gerber specification its objects join the drawing in the
+//! order of the file, and a clear object of a block takes away everything under it, also what was drawn outside the
+//! block. A flash of a block with clear polarity turns over the polarity of every object in it (dark becomes clear
+//! and clear becomes dark), through every level of nesting. So a program draws the items one after another with the
+//! polarity that [`Image::polarity_of`] gives, and needs nothing else.
+//!
+//! [`Item::polarity`] is the polarity inside the block, before any turning over. The items of one flash of a block
+//! share a [`Group`], which says which block they come from and with which polarity it was flashed; a group may be
+//! inside another group (`parent`). An item with `group == None` was not made by a block. A group is not a layer of
+//! its own.
+//!
+//! The copies of a step and repeat are made first along Y and then along X, as the specification orders them (it
+//! changes the image when copies with dark and clear objects overlap), and every copy is the same.
 //!
 //! # Limits
 //!
@@ -241,7 +250,8 @@ pub enum Shape {
 /// A drawn thing with its polarity and the group it belongs to.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Item {
-    /// The polarity of the item inside its group (or the layer).
+    /// The polarity of the item as written in its block, or in the file; [`Image::polarity_of`] gives the one it
+    /// is drawn with.
     pub polarity: Polarity,
     /// The group (the index into [`Image::groups`]), or `None` for the layer itself.
     pub group: Option<usize>,
@@ -249,12 +259,12 @@ pub struct Item {
     pub shape: Shape,
 }
 
-/// One flash of a block aperture: its items are composed first.
+/// One flash of a block aperture: where its items come from. It is not composed on its own.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Group {
     /// The group this one is inside, or `None` when it is in the layer.
     pub parent: Option<usize>,
-    /// The polarity with which the finished group is added to what it is inside.
+    /// The polarity of the flash of the block: clear turns over the polarity of everything in the group.
     pub polarity: Polarity,
     /// The number of the block aperture.
     pub aperture: u32,
@@ -294,6 +304,22 @@ pub struct Image {
 }
 
 impl Image {
+    /// The polarity an item is drawn with: its own, turned over once for every group round it that was flashed
+    /// with clear polarity.
+    pub fn polarity_of(&self, item: &Item) -> Polarity {
+        let mut clear = item.polarity == Polarity::Clear;
+        let mut group = item.group;
+        while let Some(g) = group.and_then(|i| self.groups.get(i)) {
+            clear ^= g.polarity == Polarity::Clear;
+            group = g.parent;
+        }
+        if clear {
+            Polarity::Clear
+        } else {
+            Polarity::Dark
+        }
+    }
+
     /// The number of flashes, strokes, arc strokes and regions.
     pub fn counts(&self) -> (usize, usize, usize, usize) {
         let mut c = (0, 0, 0, 0);
@@ -532,6 +558,7 @@ struct Frame {
     group: Option<usize>,
 }
 
+#[derive(Clone)]
 struct GState {
     aperture: Option<u32>,
     polarity: Polarity,
@@ -541,6 +568,7 @@ struct GState {
     region: Option<RegionBuild>,
 }
 
+#[derive(Clone)]
 struct RegionBuild {
     contours: Vec<Contour>,
     current: Option<Contour>,
@@ -612,11 +640,15 @@ impl Walker<'_> {
                         j += 1;
                     }
                     let inner = &cmds[i + 1..j];
-                    'repeat: for iy in 0..sr.y_repeats {
-                        for ix in 0..sr.x_repeats {
+                    // every copy starts from the state the block started from, so that all of them are the same
+                    let start = st.clone();
+                    // along Y first and then along X: the order the specification gives
+                    'repeat: for ix in 0..sr.x_repeats {
+                        for iy in 0..sr.y_repeats {
                             if self.stopped {
                                 break 'repeat;
                             }
+                            *st = start.clone();
                             self.run(
                                 inner,
                                 frame,
@@ -692,7 +724,7 @@ impl Walker<'_> {
                                 aperture: n,
                                 from: at(*from),
                                 to: at(*to),
-                                pen: frame.base.linear(),
+                                pen: st.load_transform().then(frame.base).linear(),
                             },
                         );
                     }
@@ -739,7 +771,7 @@ impl Walker<'_> {
                                 to: at(*to),
                                 center,
                                 clockwise: cw,
-                                pen: frame.base.linear(),
+                                pen: st.load_transform().then(frame.base).linear(),
                             },
                         );
                     }

@@ -329,6 +329,10 @@ pub fn write(file: &ExcellonFile, options: &ExcellonOptions) -> Result<String, W
             }
             out.push_str("M16\n");
         }
+        // back to drilling: without it the holes of the next tool would be positions of the route mode
+        if file.routes.iter().any(|r| r.tool == Some(tool)) {
+            out.push_str("G05\n");
+        }
     }
     out.push_str("M30\n");
     Ok(out)
@@ -339,7 +343,7 @@ mod tests {
     use super::*;
     use eh3d_parser_excellon::{parse, Hit, Route, Slot, Tool};
 
-    const SAMPLE: &str = "M48\nMETRIC,TZ\nT01C0.8F200S65\nT02C1.2\nT03C2\n%\nT01\nX1.5Y2.25\nX10.0Y-3.125\nX0.0Y0.0\nT02\nX5.0Y5.0\nX12.0Y6.0G85X14.0Y6.0\nT03\nG00X20.0Y20.0\nM15\nG01X30.0Y20.0\nG01X30.0Y30.0\nM16\nM30\n";
+    const SAMPLE: &str = "M48\nMETRIC,TZ\nT01C0.8F200S65\nT02C1.2\nT03C2\n%\nT01\nX1.5Y2.25\nX10.0Y-3.125\nX0.0Y0.0\nT02\nX5.0Y5.0\nX12.0Y6.0G85X14.0Y6.0\nT03\nG00X20.0Y20.0\nM15\nG01X30.0Y20.0\nG01X30.0Y30.0\nM16\nG05\nM30\n";
 
     fn write_ok(file: &ExcellonFile, options: &ExcellonOptions) -> String {
         write(file, options).unwrap()
