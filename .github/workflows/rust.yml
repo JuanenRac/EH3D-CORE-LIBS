@@ -64,7 +64,7 @@ jobs:
         run: cargo clippy --all-targets -- -D warnings
         working-directory: EH3D-CORE-LIBS
       - name: Tests
-        run: cargo test --all-targets --no-fail-fast
+        run: cargo test --all-targets
         working-directory: EH3D-CORE-LIBS
 
   consumers-list:
