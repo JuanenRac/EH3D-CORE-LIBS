@@ -170,5 +170,5 @@ jobs:
         working-directory: EH3D-CORE-LIBS
         run: rustup toolchain install "$(sed -n 's/^channel = "\(.*\)"/\1/p' rust-toolchain.toml)" --profile minimal
       - name: Build the consumer against this change
-        run: cargo check --all-targets
+        run: cargo test --no-fail-fast
         working-directory: ${{ matrix.repo }}
