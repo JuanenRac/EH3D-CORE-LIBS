@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.1.6] - Readers follow the Gerber and Excellon specifications and refuse what they cannot read
+
 - **The Gerber drawing is put together as the specification says:** the documentation of `image` said that a block aperture is composed on its own; its objects join the drawing in the order of the file, a clear object of a block takes away what is under it also outside the block, and a clear flash of a block turns over everything in it. The new `Image::polarity_of` gives the polarity each item is drawn with (`Item::polarity` and the groups are as before). The copies of a step and repeat now come along Y first and then along X, and every copy starts from the same state (a polarity or aperture loaded inside the block carried over into the next copy). The pen of a draw now follows the mirror, turn and scale loaded with `LM`, `LR` and `LS`. Host-tested only.
 - **Positions of a drill file that are not holes are no longer drilled:** a canned circle, slot or pattern (`G32`, `G33`, `G82`, `G83`, `G84`, `G87`) and canned text (`M97`, `M98`) were read as one hole and are now an error with no hole; cutter compensation (`G41`, `G42`), swapped or mirrored axes (`M70`, `M80`, `M90`) and a route of limited depth (`M14`) are errors; `M17` ends a route as `M16` does (the rapid move after it was added to the route). A hole after a route with no `G05` is still read and is told once (`drill-mode-assumed`, an error after `refuse_assumptions`), in the eight languages. Host-tested only.
 - **The Excellon writer returns to drill mode after the routes of a tool:** the holes of the next tool followed `M16` with no `G05`, where a machine in route mode does not drill them.
