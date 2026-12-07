@@ -302,7 +302,9 @@ pub fn decode_coordinate(
         Some(rest) => (true, rest),
         None => (false, text.strip_prefix('+').unwrap_or(text)),
     };
-    if digits.is_empty() {
+    // after the one sign only a digit or the decimal point may come: "--5.0" or "+-1.0" is a broken
+    // number, not a coordinate with its sign turned over
+    if !digits.starts_with(|c: char| c.is_ascii_digit() || c == '.') {
         return None;
     }
     let magnitude = if digits.contains('.') {

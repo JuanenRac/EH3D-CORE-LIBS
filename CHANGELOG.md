@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **A coordinate with two signs is an error:** `decode_coordinate` took a sign off, read the rest as a decimal number and turned it over, so `X--5.0` in a Gerber or drill file became `+5.0` with no notice. After the one sign only a digit or the decimal point may come; `--5.0`, `+-1.0` and `-+1.0` are now refused and the readers report `coordinate-invalid` on the line. 2 new tests. Host-tested only.
+
 ## [0.1.6] - Readers follow the Gerber and Excellon specifications and refuse what they cannot read
 
 - **The Gerber drawing is put together as the specification says:** the documentation of `image` said that a block aperture is composed on its own; its objects join the drawing in the order of the file, a clear object of a block takes away what is under it also outside the block, and a clear flash of a block turns over everything in it. The new `Image::polarity_of` gives the polarity each item is drawn with (`Item::polarity` and the groups are as before). The copies of a step and repeat now come along Y first and then along X, and every copy starts from the same state (a polarity or aperture loaded inside the block carried over into the next copy). The pen of a draw now follows the mirror, turn and scale loaded with `LM`, `LR` and `LS`. Host-tested only.

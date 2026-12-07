@@ -36,6 +36,22 @@ fn a_coordinate_with_a_decimal_point_is_taken_as_it_is_whatever_the_format() {
 }
 
 #[test]
+fn a_coordinate_with_two_signs_is_an_error_and_not_a_coordinate_turned_over() {
+    let file = parse("%FSLAX36Y36*%\n%MOMM*%\n%ADD10C,0.1*%\nD10*\nX--5.0Y-+3.0D03*\nM02*\n");
+    assert!(
+        !file
+            .commands
+            .iter()
+            .any(|c| c.op == Operation::Flash { at: p(5.0, 3.0) }),
+        "the signs were turned over"
+    );
+    assert!(
+        !file.diagnostics.is_empty(),
+        "the broken numbers are reported"
+    );
+}
+
+#[test]
 fn a_counterclockwise_arc_in_single_quadrant_mode_is_read_with_both_marks() {
     let o = ops(&format!(
         "{HEAD}G74*\nX0Y0D02*\nG03*\nX10000Y10000I10000J0D01*\nM02*\n"

@@ -84,6 +84,22 @@ fn a_decimal_point_overrides_the_format_and_a_sign_alone_is_nothing() {
 }
 
 #[test]
+fn a_second_sign_is_refused_and_never_turns_the_coordinate_over() {
+    for z in [ZeroSuppression::Leading, ZeroSuppression::Trailing] {
+        for text in [
+            "--5.0", "--1.0", "+-1.0", "-+1.0", "++1.0", "-+3", "+-3", "--.5", "-+.5", "- 1.0",
+        ] {
+            assert_eq!(decode_coordinate(text, 3, 6, z), None, "{text}");
+        }
+        // one sign before a digit or the point is still read
+        assert_eq!(decode_coordinate("-5.0", 3, 6, z), Some(-5.0));
+        assert_eq!(decode_coordinate("+3.0", 3, 6, z), Some(3.0));
+        assert_eq!(decode_coordinate("-.5", 3, 6, z), Some(-0.5));
+        assert_eq!(decode_coordinate("+.5", 3, 6, z), Some(0.5));
+    }
+}
+
+#[test]
 fn a_format_with_no_decimals_reads_whole_numbers() {
     assert_eq!(
         decode_coordinate("42", 3, 0, ZeroSuppression::Leading),
