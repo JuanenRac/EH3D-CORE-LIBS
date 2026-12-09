@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-CORE-LIBS - crates/eh3d-cam/src/forced.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! Forced isolation: where two pieces of copper are closer than the finest tool is wide, the normal paths go round both and leave the gap uncut. With this switched on, a path is
 //! also laid along the middle of every such gap, as long as the gap is not narrower than a minimum; the gaps that are narrower are listed and nothing is laid there.
 //! The tool is wider than the gap there, so it will touch the copper on both sides: every place is reported with its coordinates and the gap.

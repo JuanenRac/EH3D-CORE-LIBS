@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-CORE-LIBS - crates/eh3d-cam/src/transform.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! Moving the layer about before it is milled: turning it over for the other side of a double-sided board, turning it by quarter turns, repeating it on a panel, and the holes
 //! that hold the board in the same place when it is turned over.
 

@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-CORE-LIBS - crates/eh3d-cam/tests/problems.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 use eh3d_cam::problems::{
     corner_residue_mm2, problem_zones, thin_for_tolerance, thin_for_tolerance_in, Problem,
     ProblemKind, ProblemRules,

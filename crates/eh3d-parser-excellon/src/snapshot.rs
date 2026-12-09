@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-CORE-LIBS - crates/eh3d-parser-excellon/src/snapshot.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The normalised text of a reading of a drill file, to compare one reading with another.
 //!
 //! [`normalize`] writes what the reader understood as plain text that is the same on every run and every machine:

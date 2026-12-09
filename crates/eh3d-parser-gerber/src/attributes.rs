@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-CORE-LIBS - crates/eh3d-parser-gerber/src/attributes.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The attributes of X2 and X3 as types.
 //!
 //! The reader keeps every attribute (`TF`, `TA`, `TO`, `TD`) as a name and a list of values. This module reads

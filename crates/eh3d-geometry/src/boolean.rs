@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-CORE-LIBS - crates/eh3d-geometry/src/boolean.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! Union, intersection, difference and exclusive or of regions with holes.
 //!
 //! The method: the points are moved to a grid of whole numbers (`BooleanOptions::grid`), every edge is cut where it

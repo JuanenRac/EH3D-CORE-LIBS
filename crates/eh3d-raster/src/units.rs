@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-CORE-LIBS - crates/eh3d-raster/src/units.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! Units of length: millimetres, mils (thousandths of an inch) and inches. A length in a settings file or on the command line may carry its unit (`8mil`, `0.01in`,
 //! `0.2mm`); a bare number is in the unit chosen by `input_units`. G-code can be written in millimetres or in inches.
 

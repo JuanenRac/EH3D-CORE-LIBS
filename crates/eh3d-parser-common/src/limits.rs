@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-CORE-LIBS - crates/eh3d-parser-common/src/limits.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The size limits of the text the readers take, kept in `input_limits.cfg` (the file that comes with this crate) and not in the code: how big a text may be before it is
 //! refused and from where it is read with a warning. [`crate::InputLimits`] keeps the limit of the bytes for the functions that read bytes; this adds the lines and the warning.
 

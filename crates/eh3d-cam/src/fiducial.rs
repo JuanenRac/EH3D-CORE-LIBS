@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-CORE-LIBS - crates/eh3d-cam/src/fiducial.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! Scaling of the work and compensation for a board that is stretched, turned or deformed: pairs of reference points (where a mark should be and where the camera or the
 //! probe measured it) give a similarity (two pairs: scale, turn and shift) or an affine transformation (three or more pairs, least squares), applied to every path and hole.
 

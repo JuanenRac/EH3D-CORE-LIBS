@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-CORE-LIBS - crates/eh3d-parser-common/src/i18n.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The notices of the readers in the eight languages of the suite.
 //!
 //! A [`Diagnostic`] carries an English `message` with the details of the case (the number, the name) and a

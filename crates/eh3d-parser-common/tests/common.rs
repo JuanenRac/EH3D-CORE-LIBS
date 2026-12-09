@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-CORE-LIBS - crates/eh3d-parser-common/tests/common.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The shared rules of the readers, from outside: numbers, coordinates, units and the bytes of a file.
 
 use eh3d_parser_common::{

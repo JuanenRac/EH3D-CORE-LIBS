@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-CORE-LIBS - crates/eh3d-cam/tests/drc.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 use eh3d_cam::drc::{check, Kind, Rules};
 use eh3d_cam::hole::Hole;
 use eh3d_geometry::scene::{Scene, Shape};

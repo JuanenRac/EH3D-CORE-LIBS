@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-CORE-LIBS - crates/eh3d-parser-gcode/tests/more.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! More of the G-code reader: comments, the checksum of Marlin, long lines, signs and the end of the program.
 
 use eh3d_parser_gcode::{codes, interpret, parse, parse_bytes, Dialect, Severity};

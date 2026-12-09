@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-CORE-LIBS - crates/eh3d-parser-gerber/tests/more.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! More of the Gerber reader: signs, arcs, polarity, line ends, several commands in one line and the units.
 
 use eh3d_parser_gerber::{

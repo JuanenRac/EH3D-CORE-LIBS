@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-CORE-LIBS - crates/eh3d-parser-gcode/tests/shared_words.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The words of a line of G-code, as the server of the suite reads them: a table of lines and what each one gives, the same table that the tests of EH3D-SERVER check against its
 //! own tokenizer (`gcode::words`). While the two readers are not one, a change that makes them disagree on one of these lines fails in the repository that made it.
 

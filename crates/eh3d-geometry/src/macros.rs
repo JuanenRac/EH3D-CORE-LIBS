@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-CORE-LIBS - crates/eh3d-geometry/src/macros.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The shapes of an aperture macro (`AM`): the primitives that make the pads of most boards,
 //! drawn at the point of a flash.
 //!

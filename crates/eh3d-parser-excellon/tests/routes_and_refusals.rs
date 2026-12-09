@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-CORE-LIBS - crates/eh3d-parser-excellon/tests/routes_and_refusals.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! Where a route ends, and the codes whose positions are not holes.
 
 use eh3d_parser_excellon::{codes, parse, ExcellonFile, Severity};

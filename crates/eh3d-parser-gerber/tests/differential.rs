@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-CORE-LIBS - crates/eh3d-parser-gerber/tests/differential.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The outline of a board read by this crate and by the Gerber reader of the Bungard formats of EH3D-COMMON (`gerber::outline`, which turns it into a routing path). The two were
 //! written for different uses, so the comparison is made on what both must agree on: the corners that the outline reaches. The ends of the lines and arcs read here must lie inside
 //! the box of the path of the other reader (an arc may bulge past its ends, so the box of the other may be bigger, never smaller), and how far apart the boxes are is told.

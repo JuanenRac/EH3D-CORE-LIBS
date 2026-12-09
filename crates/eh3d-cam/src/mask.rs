@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-CORE-LIBS - crates/eh3d-cam/src/mask.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The solder mask: the openings, as a Gerber layer. They come from the mask layer of the design (each opening grown by a margin) or, when there is none, from the pads of the
 //! copper (flashed circles, rectangles and obrounds; tracks stay covered), each grown by the margin. Silkscreen is not produced.
 

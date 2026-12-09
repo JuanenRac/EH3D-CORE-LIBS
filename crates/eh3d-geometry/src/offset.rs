@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-CORE-LIBS - crates/eh3d-geometry/src/offset.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! Offsets of regions and thick lines, with a tolerance.
 //!
 //! [`offset`] moves every edge of a region outward by a distance (inward when the distance is negative). It is the

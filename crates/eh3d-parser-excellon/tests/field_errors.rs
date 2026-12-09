@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-CORE-LIBS - crates/eh3d-parser-excellon/tests/field_errors.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! Regression tests of faults that other programs of the same kind had in the field, for the drill file reader: the
 //! decimal comma of the language of the computer, settings kept from one file to the next, a reading that does not
 //! end, a size of zero that ends in an exception, and precision far from the origin.

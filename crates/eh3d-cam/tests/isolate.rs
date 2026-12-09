@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-CORE-LIBS - crates/eh3d-cam/tests/isolate.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 use eh3d_cam::isolate::{
     close_pieces, isolate, label, net_scene, rubout_lines, Params, MAX_RUBOUT_LINES,
 };

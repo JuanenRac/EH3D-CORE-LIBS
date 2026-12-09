@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-CORE-LIBS - crates/eh3d-cam/src/legacy.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! Old-style Gerber layers (RS-274D): the file has no format statement and no aperture definitions, so the number format, the units and the list of apertures (a separate
 //! text table with one D code and one size per line) have to be told. The layer is rewritten as extended Gerber (RS-274X) with those facts at the top, and the normal reader
 //! takes it from there.

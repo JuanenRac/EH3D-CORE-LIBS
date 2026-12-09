@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-CORE-LIBS - crates/eh3d-cam/tests/tolerance.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 use eh3d_cam::tolerance::{close_pieces_scoped, is_pad, ToleranceScope};
 use eh3d_geometry::scene::{Scene, Shape};
 

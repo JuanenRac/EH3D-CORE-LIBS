@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-CORE-LIBS - crates/eh3d-writer-excellon/tests/simulation.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The drill files that come from a drilling program, as a twin of that program writes them, and the damage a file can suffer on its way to the reader: cut short,
 //! text after the end, a tool that is not defined, bytes that are not UTF-8, lines ended another way, bytes flipped. The reader must never panic, must say what is wrong
 //! with a stable code, and the file written again from the model must be clean. The jobs come from a seeded generator, so every run is the same. Nothing here has

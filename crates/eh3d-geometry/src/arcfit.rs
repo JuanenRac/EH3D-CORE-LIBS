@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-CORE-LIBS - crates/eh3d-geometry/src/arcfit.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! Arc recovery: finding the arcs that a polyline was made from.
 //!
 //! Many programs write an arc as a chain of short straight pieces. When all the pieces have the same length `L` and

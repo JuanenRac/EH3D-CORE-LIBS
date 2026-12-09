@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-CORE-LIBS - crates/eh3d-geometry/tests/scene.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 use eh3d_geometry::scene::{
     arc_points, from_excellon, from_gerber, from_gerber_with, swept_rectangle, Bounds, Scene,
     SceneOptions, Shape,

@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-CORE-LIBS - crates/eh3d-parser-common/src/dialect.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The CAD program that seems to have written a Gerber or an Excellon file, from its first lines.
 //!
 //! It is a guess to help the person and to choose a message: the reading of a file never depends on it.

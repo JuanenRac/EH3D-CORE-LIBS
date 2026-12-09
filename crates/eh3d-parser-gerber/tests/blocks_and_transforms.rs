@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-CORE-LIBS - crates/eh3d-parser-gerber/tests/blocks_and_transforms.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! Block apertures (`AB`), step and repeat (`SR`), the transforms of the loaded apertures (`LM`, `LR`, `LS`), the
 //! parameters of the whole image and incremental coordinates, read and put in place by `image::resolve`.
 

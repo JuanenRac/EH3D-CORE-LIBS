@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-CORE-LIBS - crates/eh3d-raster/tests/raster.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 use eh3d_raster::contour::{loops, orient_climb, simplify, simplify_open, Grid};
 use eh3d_raster::edt::{distance_mm, squared_distance};
 use eh3d_raster::units::{parse_length, Unit};

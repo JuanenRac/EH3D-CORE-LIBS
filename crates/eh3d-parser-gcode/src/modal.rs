@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-CORE-LIBS - crates/eh3d-parser-gcode/src/modal.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The codes of a program that stay in force until another of their group changes them, as far as they can be given again after a stop: the unit, the distance mode, the plane,
 //! the work coordinate system, the feed mode, the feed, the spindle with its speed and the coolant. A program that is taken up again from the middle starts by giving them back
 //! ([`ModalState::restore_lines`]); the position is not part of this (see [`crate::interpret`]).

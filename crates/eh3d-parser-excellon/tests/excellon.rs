@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-CORE-LIBS - crates/eh3d-parser-excellon/tests/excellon.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The reader must understand real drill files and survive damaged ones.
 
 use eh3d_parser_excellon::{decode_coordinate, parse, Severity, Units, ZeroSuppression};

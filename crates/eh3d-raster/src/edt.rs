@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-CORE-LIBS - crates/eh3d-raster/src/edt.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The exact Euclidean distance from every cell to the nearest copper cell (Felzenszwalb and Huttenlocher: one pass along the columns and one along the rows).
 
 const INF: f32 = 1.0e20;

@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-CORE-LIBS - crates/eh3d-parser-excellon/tests/differential.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The same Excellon files read by this crate and by the reader of the Bungard formats of EH3D-COMMON (`ncd`), compared hole by hole. The two readers were written for different
 //! files (the Bungard one for the files of the Bungard machines, this one for the files of any CAD), so a difference is not always a fault: this test checks what they must agree
 //! on (how many holes each tool drills and in which order the tools come) and lists, without failing, where the positions differ, so the differences are known before any reader is

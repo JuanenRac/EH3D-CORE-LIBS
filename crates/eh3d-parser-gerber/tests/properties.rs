@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-CORE-LIBS - crates/eh3d-parser-gerber/tests/properties.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! Properties of the Gerber reader checked on inputs made from a generator with a fixed seed: the coordinates of every
 //! format are read back without loss, the arithmetic of the macros agrees with the value it was made from, the
 //! copies of a repeat are as many as the repeat says, the damage of a file never breaks the reader and every

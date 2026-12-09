@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-CORE-LIBS - crates/eh3d-parser-excellon/tests/dialects_and_routes.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! Excellon files of the CAD programs, routes with arcs, incremental coordinates, repeats, the attributes of X2
 //! written as comments, the notes of Allegro and the limits of the reading.
 

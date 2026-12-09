@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-CORE-LIBS - crates/eh3d-parser-gcode/src/emit.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! What every G-code file of the suite shares: the one way a number is written (a number that is not finite is refused, never written as `NaN` or `inf` for the controller to
 //! choke on) and the standard header with the generator, its version, the units, the file the work came from with its SHA-256, and the tools.
 

@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-CORE-LIBS - crates/eh3d-cam/tests/geometry_ops.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 use eh3d_cam::fiducial::{
     apply_to_holes, apply_to_passes, fit, parse_pair, Affine, Limits, Model, Pair,
 };

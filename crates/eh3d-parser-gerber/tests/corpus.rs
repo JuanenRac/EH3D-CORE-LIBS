@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-CORE-LIBS - crates/eh3d-parser-gerber/tests/corpus.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The corpus of synthetic boards and the snapshots that keep every change of the readers in view.
 //!
 //! Each board is a small set of Gerber and Excellon files **written by this test** (no file was taken from any

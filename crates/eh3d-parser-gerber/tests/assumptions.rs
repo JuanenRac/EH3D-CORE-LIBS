@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-CORE-LIBS - crates/eh3d-parser-gerber/tests/assumptions.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! What a Gerber file says twice, differently or after its end, and what is left out of a block, is told.
 
 use eh3d_parser_gerber::{codes, parse, GerberFile, Operation, Severity};

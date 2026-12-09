@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-CORE-LIBS - crates/eh3d-geometry/tests/geometry2d.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! Properties of the 2D geometry (booleans, offsets, simplification and arc recovery) checked on shapes made
 //! from a generator with a fixed seed, against oracles that do not use the code under test: the area of a union of
 //! rectangles on a whole number grid counted cell by cell, the identities between the four operations, the formula of

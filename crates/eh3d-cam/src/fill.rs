@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-CORE-LIBS - crates/eh3d-cam/src/fill.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! Clearing by contours: parallel lines of a tool that fill the inside of closed paths (even-odd, so a path inside another one is a hole) and, when the copper is given, only the
 //! stretches where the tool stays on copper. Like the clearing of a box, nothing is smoothed at the edges: this is for the copper that is left after the passes are cut.
 

@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-CORE-LIBS - crates/eh3d-parser-common/tests/reqs.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The documents that say what the program is, what it must do and where it stands, and the register of requirements: every requirement has an identifier, a state that agrees with its
 //! progress and its evidence, and names a test that exists (or, when it is not written yet, the test that will show it). The register is the one source of the state of each capability, so
 //! `STATUS.md` and the README files must agree with it, and the documents are public: they carry no date and no reference to anything private.

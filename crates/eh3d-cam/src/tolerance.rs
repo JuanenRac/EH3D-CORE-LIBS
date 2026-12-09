@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-CORE-LIBS - crates/eh3d-cam/src/tolerance.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! Where the conflict tolerance applies: to every gap between two pieces of copper, or only to the gaps next to a pad (a pad can take a little scraping, a track should not).
 
 use crate::bitmap::Bitmap;

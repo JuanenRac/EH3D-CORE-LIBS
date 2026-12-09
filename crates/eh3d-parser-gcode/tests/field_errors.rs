@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-CORE-LIBS - crates/eh3d-parser-gcode/tests/field_errors.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! Regression tests of faults that other CAM programs had in the field and that the G-code side of this suite can have:
 //! a decimal comma from the language of the computer in the numbers written, a cutting depth of zero, settings kept from
 //! one job to the next, a program that does not end, and a structure of several depths that refers to itself.

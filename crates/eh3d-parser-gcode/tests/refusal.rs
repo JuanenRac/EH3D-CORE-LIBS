@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-CORE-LIBS - crates/eh3d-parser-gcode/tests/refusal.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! A program that a controller would run differently from what was read must not come out clean: spaces inside a number, commands of the controller, characters it obeys at
 //! once, text after the end, a cut line, words the reader does not understand.
 

@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-CORE-LIBS - crates/eh3d-cam/src/order.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The order in which the paths are cut, the direction round each of them and the point where each one starts. The paths are traced with the copper on the right of the tool
 //! (the tool going clockwise round an island of copper, which is climb milling with a spindle turning clockwise); the settings can turn that round, force clockwise or
 //! counterclockwise, choose where each closed path starts and shorten the travel of the tool through the air.

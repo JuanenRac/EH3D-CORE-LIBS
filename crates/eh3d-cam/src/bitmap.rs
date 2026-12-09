@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-CORE-LIBS - crates/eh3d-cam/src/bitmap.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The copper drawn on a grid of square cells of `res` mm: a cell is copper when its centre is inside a pad, a track or a region.
 
 use eh3d_geometry::scene::{Bounds, Scene, Shape};

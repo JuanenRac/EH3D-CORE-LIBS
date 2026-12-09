@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-CORE-LIBS - crates/eh3d-writer-gerber/tests/blocks_and_transforms.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! Block apertures and the transforms of loaded apertures are written and read back as the same file.
 
 use eh3d_parser_gerber::{parse, Aperture, Operation};

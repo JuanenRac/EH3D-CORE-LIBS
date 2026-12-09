@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-CORE-LIBS - crates/eh3d-writer-excellon/tests/route_arcs.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The arcs of a route are written as `G02`/`G03` with their radius or offsets and read back as the same route.
 
 use eh3d_parser_excellon::{parse, Point, Route, RouteArc};

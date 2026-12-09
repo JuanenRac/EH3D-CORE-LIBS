@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-CORE-LIBS - crates/eh3d-parser-gerber/tests/field_errors.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! Regression tests of faults that other programs of the same kind had in the field and that a reader of Gerber files
 //! can have too: a decimal comma from the language of the computer, state kept from one file to the next, a reading that
 //! does not end, a structure that refers to itself, a number that loses precision far from the origin, a pen of no

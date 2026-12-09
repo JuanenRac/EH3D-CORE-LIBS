@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-CORE-LIBS - crates/eh3d-parser-gerber/src/dialect.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The program that wrote a file, and what a file name says about its layer.
 //!
 //! The Gerber files of the CAD programs differ in their headers, in the comments they leave and in the

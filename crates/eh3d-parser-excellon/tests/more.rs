@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-CORE-LIBS - crates/eh3d-parser-excellon/tests/more.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! More of the Excellon reader: signs, decimals, repeated tools, units and line ends.
 
 use eh3d_parser_excellon::{codes, parse, parse_bytes, Units, ZeroSuppression};

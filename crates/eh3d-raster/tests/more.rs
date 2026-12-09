@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-CORE-LIBS - crates/eh3d-raster/tests/more.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The distance transform against a slow exact answer, the contours with more than one piece of copper and the units at their edges.
 
 use eh3d_raster::contour::{loops, simplify, simplify_open, Grid};

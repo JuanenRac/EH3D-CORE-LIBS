@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-CORE-LIBS - crates/eh3d-parser-excellon/tests/assumptions.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! What the reader has to suppose about a drill file is told, once, and can be refused; and nothing that is not a
 //! hole becomes one, or the other way round, without a diagnostic.
 

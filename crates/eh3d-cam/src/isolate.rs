@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-CORE-LIBS - crates/eh3d-cam/src/isolate.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The passes of the tool around the copper, and the places where two pieces of copper are too close for the tool to go between them.
 
 use crate::bitmap::{from_scene, Bitmap};

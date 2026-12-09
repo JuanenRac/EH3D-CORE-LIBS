@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-CORE-LIBS - crates/eh3d-cam/src/problems.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! Problem zones: places where the tool can be expected to leave copper behind or to touch it, found before anything is milled. Two kinds are looked for, both with criteria that the
 //! configuration file sets: inner corners sharper than a given angle (a round tool cannot reach the tip of a notch in the copper) and tracks that run between two pads that are
 //! closer to the track than a multiple of the tool.

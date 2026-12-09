@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-CORE-LIBS - crates/eh3d-raster/src/contour.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The line where the distance to the copper equals a level: marching squares on the grid of distances, the segments joined into closed paths, and the paths made lighter with the
 //! Douglas-Peucker rule (no point of the original is farther than `tolerance_mm` from the result).
 

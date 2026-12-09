@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-CORE-LIBS - crates/eh3d-writer-gerber/tests/mutated.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! What the writer gives for files that were damaged: either an error or a file that the reader reads back with the same
 //! operations and apertures, and that is written the same way again. The damage comes from a fixed rule.
 

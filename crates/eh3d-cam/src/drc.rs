@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-CORE-LIBS - crates/eh3d-cam/src/drc.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! A check of the layer against the design rules before anything is milled: copper narrower than the rule, copper pieces closer than the rule or than the tool, and the ring of copper
 //! round the holes. Every finding comes with the place it is at, in mm.
 

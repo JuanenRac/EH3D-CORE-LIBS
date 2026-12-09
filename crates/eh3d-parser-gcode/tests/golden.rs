@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-CORE-LIBS - crates/eh3d-parser-gcode/tests/golden.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! Reads every synthetic G-code file of `tests/golden/gcode` and compares what the reader found
 //! with the `.expected` summary next to it. `EH3D_REGENERATE=1 cargo test` rewrites the summaries,
 //! so the change shows in the diff.

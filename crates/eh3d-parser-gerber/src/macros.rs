@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-CORE-LIBS - crates/eh3d-parser-gerber/src/macros.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The aperture macros (`AM`) evaluated: the primitives of a macro for the parameters of one aperture.
 //!
 //! [`evaluate`] reads the lines of a [`MacroDefinition`] and gives the primitives as plain data, in the units

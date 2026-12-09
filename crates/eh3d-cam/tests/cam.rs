@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-CORE-LIBS - crates/eh3d-cam/tests/cam.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 use eh3d_cam::bitmap::{capsule_distance, from_scene, inside_polygon};
 use eh3d_cam::hole::Hole;
 use eh3d_cam::order::{is_clockwise, signed_area};

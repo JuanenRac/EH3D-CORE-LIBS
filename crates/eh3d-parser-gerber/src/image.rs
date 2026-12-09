@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-CORE-LIBS - crates/eh3d-parser-gerber/src/image.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The drawing of a Gerber file with its blocks, repeats and transforms put in place.
 //!
 //! [`parse`](crate::parse) gives the commands of a file as they are written: a flash of a block aperture is one

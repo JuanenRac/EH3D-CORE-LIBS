@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-CORE-LIBS - crates/eh3d-parser-gcode/tests/coordinates.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! `G92`, `G28`, `G30`, `G53` and `G54`..`G59` are followed by `interpret_coordinates` and by nothing else.
 
 use eh3d_parser_gcode::{

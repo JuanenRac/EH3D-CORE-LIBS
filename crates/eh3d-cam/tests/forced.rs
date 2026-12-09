@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-CORE-LIBS - crates/eh3d-cam/tests/forced.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 use eh3d_cam::forced::{forced_passes, Forced};
 use eh3d_cam::isolate::{Plan, Tool};
 use eh3d_geometry::scene::{Scene, Shape};

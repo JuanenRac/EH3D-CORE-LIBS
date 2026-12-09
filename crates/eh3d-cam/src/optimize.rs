@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-CORE-LIBS - crates/eh3d-cam/src/optimize.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! Lighter paths: spikes (a point where the tool goes out and comes straight back) are taken out, points repeated are joined and points that lie on a straight line, within a
 //! tolerance, are dropped so that a straight stretch is one move.
 
