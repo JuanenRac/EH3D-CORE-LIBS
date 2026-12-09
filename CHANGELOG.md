@@ -4,6 +4,7 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **The validation of the repository refuses the address of a real machine of the workshop:** `tools/ci_validate.py` (the shared copy) fails when a tracked file holds it and asks for an address of the documentation range (192.0.2.0/24).
 - **A coordinate with two signs is an error:** `decode_coordinate` took a sign off, read the rest as a decimal number and turned it over, so `X--5.0` in a Gerber or drill file became `+5.0` with no notice. After the one sign only a digit or the decimal point may come; `--5.0`, `+-1.0` and `-+1.0` are now refused and the readers report `coordinate-invalid` on the line. 2 new tests. Host-tested only.
 
 ## [0.1.6] - Readers follow the Gerber and Excellon specifications and refuse what they cannot read
