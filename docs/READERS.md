@@ -57,3 +57,13 @@ What a controller would run differently from what was read is an error, so that 
 ## The modal codes of a program
 
 `eh3d_parser_gcode::ModalState` is the one tracker of the codes that stay in force (the unit, the distance mode, the plane, the work coordinate system, the feed mode, the feed, the spindle with its speed and the coolant), and the one that gives them back as lines to take a program up again from the middle. EH3D-SERVER uses it for that. The other programs of the suite do not need a second tracker: EH3D-CAM-DEBUGGER reads the position and the offsets with `interpret` and `interpret_coordinates` of this crate, and EH3D-AUTOLEVEL does not follow modes at all, because it refuses what it cannot rewrite (relative distances, inches and arcs) with the number of the line. A program that is not in this workspace (the machine program on the controller) keeps its own and is not part of the suite.
+
+## 3D models of components (`eh3d-model3d`)
+
+`read_model(bytes, &Limits)` reads a VRML 2.0 or a STEP file, told apart by its first bytes (`detect`), into a `Model`: parts of one colour each, with their corners in whole nanometres and their triangles, and the notes of what was left out or cannot be promised. `read_vrml` and `read_step` read one format.
+
+* **VRML 2.0** (written from ISO/IEC 14772-1): `Transform`, the grouping nodes, `Switch`, `LOD` (first level), `DEF`/`USE`, `Shape` with the diffuse colour of its `Material`, `IndexedFaceSet` (colours of faces; colours of corners are reduced to one for each face, told with a note), `Box`, `Cylinder`, `Cone`, `Sphere`. Textures, extrusions, elevation grids, lines, points, texts, inline files and prototypes are not read and are named in the notes. `Limits::vrml_unit_nm` is 2.54 mm by default (the footprint libraries write tenths of an inch; the specification says metres).
+* **STEP**: the solids of a boundary representation, each part of an assembly in every place the file gives it, with the colours of solids and faces. The geometry is the STEP reader of EH3D-PHOENIX-CAD. A shape it does not take refuses the whole file with the entity named.
+* **Refusals**: `model3d-not-recognised`, `model3d-invalid`, `model3d-limit`, `model3d-empty`.
+* **Limits** (`Limits`, all with a default): bytes (16 MiB), triangles (200000), STEP entities and faces, VRML nodes (and how often they are used again), numbers, nesting depth (never above 128), corners of a face, coloured parts.
+* Tested only with files written for the tests; no model of a library or of a CAD program has been compared with what that program shows.

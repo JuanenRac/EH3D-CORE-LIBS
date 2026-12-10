@@ -18,7 +18,7 @@
 
 ---
 
-**Verificação de honestidade - o que funciona hoje:** três bibliotecas Rust sem dependências que leem camadas Gerber (RS-274X), ficheiros de furação Excellon e G-code (um intérprete modal dos dialetos GRBL, Marlin e PlanetCNC). 600 testes correm num computador, incluindo entradas danificadas e hostis. Mais duas bibliotecas escrevem ficheiros Gerber X2 e Excellon sem datas nem versões, pelo que o mesmo conteúdo dá sempre os mesmos bytes; são testadas escrevendo e lendo de volta com os leitores, e nenhum visualizador nem máquina abriu ainda os seus ficheiros. Os leitores nunca entram em pânico e comunicam o que não conseguiram entender como diagnósticos com número de linha. Não desenham nada, não calculam nenhuma trajetória e não foram experimentados numa coleção de ficheiros de produção reais; quatro programas da suite usam-nos (EH3D-CAM-DEBUGGER, EH3D-STENCILCAM, EH3D-GERBERVIEWER, EH3D-ISOCAM) e nada aqui foi executado numa máquina.
+**Verificação de honestidade - o que funciona hoje:** três bibliotecas Rust sem dependências que leem camadas Gerber (RS-274X), ficheiros de furação Excellon e G-code (um intérprete modal dos dialetos GRBL, Marlin e PlanetCNC). 620 testes correm num computador, incluindo entradas danificadas e hostis. Mais duas bibliotecas escrevem ficheiros Gerber X2 e Excellon sem datas nem versões, pelo que o mesmo conteúdo dá sempre os mesmos bytes; são testadas escrevendo e lendo de volta com os leitores, e nenhum visualizador nem máquina abriu ainda os seus ficheiros. Os leitores nunca entram em pânico e comunicam o que não conseguiram entender como diagnósticos com número de linha. Não desenham nada, não calculam nenhuma trajetória e não foram experimentados numa coleção de ficheiros de produção reais; quatro programas da suite usam-nos (EH3D-CAM-DEBUGGER, EH3D-STENCILCAM, EH3D-GERBERVIEWER, EH3D-ISOCAM) e nada aqui foi executado numa máquina.
 
 ---
 
@@ -30,7 +30,7 @@
 |---|---|
 | Versão | `0.1.6` |
 | Maturidade | Funcional |
-| Testes | 600 |
+| Testes | 620 |
 | Tecnologias | Rust |
 | Em hardware real | Não se aplica: leitores de ficheiros, nada aqui fala com uma máquina |
 
@@ -47,7 +47,7 @@ Cada linha é uma parte deste repositório e a luz diz até onde chega hoje. É 
 | Leitor Gerber | 🟡 | RS-274X: leem-se unidades, formato das coordenadas, aberturas, macros, regiões e comandos de desenho; até agora só ficheiros de teste, não uma coleção de ficheiros de produção reais. |
 | Leitor Excellon | 🟡 | Leem-se ferramentas, furos, ranhuras e percursos simples em métrico ou polegadas; até agora só ficheiros de teste. |
 | Leitor de G-code | 🟡 | Um intérprete modal dos dialetos GRBL, Marlin e PlanetCNC dá milímetros absolutos, arcos incluídos; a compensação do raio e os ciclos fixos são comunicados como não suportados. |
-| Testes | 🟡 | Passam 600 testes (`cargo test`): 108 de Gerber, 74 de Excellon, 109 de G-code e 57 do crate partilhado, 29 da geometria raster, 70 das formas e da geometria 2D, 109 do CAM puro, 19 do escritor de Gerber e 25 do escritor de Excellon, com entradas danificadas e hostis e um corpus de ficheiros sintéticos. |
+| Testes | 🟡 | Passam 620 testes (`cargo test`): 108 de Gerber, 74 de Excellon, 109 de G-code e 57 do crate partilhado, 29 da geometria raster, 70 das formas e da geometria 2D, 109 do CAM puro, 19 do escritor de Gerber e 25 do escritor de Excellon, 20 dos leitores de modelos 3D, com entradas danificadas e hostis e um corpus de ficheiros sintéticos. |
 | Segurança | 🟡 | Feitos para ficheiros enviados por outras pessoas: nada entra em pânico, nenhum valor é adivinhado e os problemas voltam como diagnósticos com número de linha; sem revisão independente, e nada aqui julga se um G-code é seguro de executar. |
 | Geometria e HP-GL | 🟡 | A geometria 2D (booleanas de regiões com furos, offsets, linhas grossas, simplificação, recuperação de arcos) está construída e testada com formas aleatórias de semente fixa; os leitores de HP-GL e Bungard estão previstos e por construir. |
 | Uso por outros programas | 🟡 | Quatro programas da suite dependem dos leitores (EH3D-CAM-DEBUGGER, EH3D-STENCILCAM, EH3D-GERBERVIEWER, EH3D-ISOCAM); nenhum foi executado numa máquina. |
@@ -64,6 +64,7 @@ Cada linha é uma parte deste repositório e a luz diz até onde chega hoje. É 
 * O **CAM puro** (`eh3d-cam`): o cobre desenhado numa grelha, passagens de isolamento com as verificações de folgas que a ferramenta não consegue cortar, passagens forçadas e de preenchimento, verificações de tolerância e de regras de projeto, a ordem e o encurtamento dos caminhos, o alinhamento por fiduciais, transformações da placa, aberturas da máscara de soldadura e Gerber antigo. Não lê ficheiros do disco nem escreve G-code.
 * **Diagnósticos em vez de falhas:** cada leitor devolve linhas com uma gravidade (informação, aviso, erro) e o número da linha do ficheiro, e continua a ler.
 * A **geometria 2D** (`eh3d-geometry`, sem dependências): regiões com furos, área, centroide e orientação, união, interseção, diferença e ou exclusivo, offsets com tolerância, linhas grossas, a simplificação de Douglas e Peucker e a recuperação de arcos a partir de cadeias de segmentos curtos.
+* Os **modelos 3D de componentes** (`eh3d-model3d`, sem dependências): VRML 2.0 (`.wrl`) e STEP, incluindo montagens com as suas posições e cores, como triângulos coloridos em nanómetros inteiros, com limites de tamanho, profundidade e número de elementos. Experimentado só com ficheiros escritos para os testes e não comparado com nenhum programa de CAD.
 * **Previsto:** o leitor de HP-GL e Bungard.
 
 ## 🧩 Papel no EH3D
@@ -161,7 +162,7 @@ python -I tools/ci_validate.py
 
 ## 🧪 Testes
 
-A suite tem 600 testes (`cargo test`, executados em Windows e Linux na CI): 108 de Gerber, 74 de Excellon, 109 de G-code e 57 do crate que partilham, 29 da geometria raster, 70 das formas e da geometria 2D, 109 do CAM puro, 19 do escritor de Gerber e 25 do escritor de Excellon. Um corpus de 21 pequenos ficheiros sintéticos (`tests/golden/`: Gerber em polegadas e milímetros, Excellon com `LZ`/`TZ`, ranhuras e rotas, G-code para GRBL, Marlin e LinuxCNC, com CRLF, Latin-1 e ficheiros danificados) é lido pelos leitores e comparado com um resumo guardado ao lado de cada ficheiro; `EH3D_REGENERATE=1 cargo test` reescreve os resumos para que a alteração se veja no diff, e os mesmos ficheiros são danificados de milhares de maneiras pelo teste de mutação. Verificam que uma camada de cobre típica e um ficheiro métrico típico são lidos por inteiro, as coordenadas omitidas, as duas supressões de zeros, ranhuras, percursos, polegadas para milímetros, cada comando a conhecer a sua linha, arcos por centro e por raio, círculos completos, avanço e movimento modais, somas de verificação Marlin, funções não suportadas comunicadas em vez de adivinhadas, e entradas danificadas: lixo, prefixos cortados e linhas muito longas nunca entram em pânico. A CI executa também `cargo fmt --check`, `cargo clippy` com avisos como erros e `python -I tools/ci_validate.py`. Um segundo corpus de 14 placas (27 ficheiros, `tests/corpus/`) é escrito por um teste nos dialetos do Altium, Allegro, EAGLE e KiCad e para cada função da norma, com um manifesto (origem, licença, SHA-256) e a leitura normalizada de cada ficheiro como snapshot; é a rede de segurança para passar para estes leitores os outros leitores Gerber da suite. A geometria 2D é verificada com oráculos que não usam o seu código (a área de uma união de retângulos contada célula a célula, as identidades entre as quatro operações, a fórmula do raio de um arco), e `tests/field_errors.rs` dos três leitores cobre falhas que outros programas CAM tiveram no terreno.
+A suite tem 620 testes (`cargo test`, executados em Windows e Linux na CI): 108 de Gerber, 74 de Excellon, 109 de G-code e 57 do crate que partilham, 29 da geometria raster, 70 das formas e da geometria 2D, 109 do CAM puro, 19 do escritor de Gerber e 25 do escritor de Excellon, 20 dos leitores de modelos 3D. Um corpus de 21 pequenos ficheiros sintéticos (`tests/golden/`: Gerber em polegadas e milímetros, Excellon com `LZ`/`TZ`, ranhuras e rotas, G-code para GRBL, Marlin e LinuxCNC, com CRLF, Latin-1 e ficheiros danificados) é lido pelos leitores e comparado com um resumo guardado ao lado de cada ficheiro; `EH3D_REGENERATE=1 cargo test` reescreve os resumos para que a alteração se veja no diff, e os mesmos ficheiros são danificados de milhares de maneiras pelo teste de mutação. Verificam que uma camada de cobre típica e um ficheiro métrico típico são lidos por inteiro, as coordenadas omitidas, as duas supressões de zeros, ranhuras, percursos, polegadas para milímetros, cada comando a conhecer a sua linha, arcos por centro e por raio, círculos completos, avanço e movimento modais, somas de verificação Marlin, funções não suportadas comunicadas em vez de adivinhadas, e entradas danificadas: lixo, prefixos cortados e linhas muito longas nunca entram em pânico. A CI executa também `cargo fmt --check`, `cargo clippy` com avisos como erros e `python -I tools/ci_validate.py`. Um segundo corpus de 14 placas (27 ficheiros, `tests/corpus/`) é escrito por um teste nos dialetos do Altium, Allegro, EAGLE e KiCad e para cada função da norma, com um manifesto (origem, licença, SHA-256) e a leitura normalizada de cada ficheiro como snapshot; é a rede de segurança para passar para estes leitores os outros leitores Gerber da suite. A geometria 2D é verificada com oráculos que não usam o seu código (a área de uma união de retângulos contada célula a célula, as identidades entre as quatro operações, a fórmula do raio de um arco), e `tests/field_errors.rs` dos três leitores cobre falhas que outros programas CAM tiveram no terreno.
 
 ## 🏗️ Compilação e publicação
 
@@ -187,7 +188,8 @@ EH3D-CORE-LIBS/
 │   ├── eh3d-geometry/                           geometria de uma camada
 │   ├── eh3d-cam/                                CAM puro
 │   ├── eh3d-writer-gerber/                      escritor de Gerber X2
-│   └── eh3d-writer-excellon/                    escritor de Excellon
+│   ├── eh3d-writer-excellon/                    escritor de Excellon
+│   └── eh3d-model3d/                            modelos 3D de componentes: VRML 2.0 e STEP com montagens e cores
 ├── docs/                                        READERS.md, o que cada leitor promete e o que não faz, API.md, no que um programa pode confiar, MIGRATION.md, o plano para passar os outros leitores Gerber para este, DIAGNOSTICS.md, os códigos de aviso, e os dados das duas imagens
 ├── tests/                                       ficheiros de exemplo sintéticos e os seus resumos esperados
 ├── tools/                                       verificação da CI e do README e ferramentas de imagens

@@ -134,6 +134,19 @@
             "pt": "escritor de Excellon"
           },
           "name": "eh3d-writer-excellon/"
+        },
+        {
+          "desc": {
+            "en": "3D models of components: VRML 2.0 and STEP with assemblies and colours",
+            "es": "modelos 3D de componentes: VRML 2.0 y STEP con ensamblajes y colores",
+            "de": "3D-Modelle von Bauteilen: VRML 2.0 und STEP mit Baugruppen und Farben",
+            "fr": "modèles 3D de composants : VRML 2.0 et STEP avec assemblages et couleurs",
+            "it": "modelli 3D dei componenti: VRML 2.0 e STEP con assiemi e colori",
+            "ja": "部品の 3D モデル：VRML 2.0 と、アセンブリと色を持つ STEP",
+            "zh": "元件 3D 模型：VRML 2.0 以及带装配体和颜色的 STEP",
+            "pt": "modelos 3D de componentes: VRML 2.0 e STEP com montagens e cores"
+          },
+          "name": "eh3d-model3d/"
         }
       ],
       "sub": {

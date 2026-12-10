@@ -19,6 +19,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "eh3d-model3d"
+version = "0.1.6"
+
+[[package]]
 name = "eh3d-parser-common"
 version = "0.1.6"
 

@@ -1,0 +1,13 @@
+[package]
+name = "eh3d-model3d"
+version.workspace = true
+edition.workspace = true
+# newer than the rest of the workspace: the STEP geometry it shares with the CAD program needs it
+rust-version = "1.88"
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "The 3D models of electronic components as coloured triangles in nanometres: VRML 2.0 (.wrl) and STEP files with assemblies, placements and colours, with limits for files that other people send."
+readme = "../../README.md"
+
+[dependencies]
