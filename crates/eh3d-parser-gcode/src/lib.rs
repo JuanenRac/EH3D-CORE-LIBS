@@ -594,6 +594,16 @@ struct State {
     g92: Point3,
     /// Whether the stored `G92` offset is applied (`G92.2` suspends it, `G92.3` applies it again).
     g92_on: bool,
+    /// The options of the canned cycles, when [`interpret_with_cycles`] asked for them.
+    cycles: Option<CycleOptions>,
+    /// The canned cycle in force: 81, 82 or 83.
+    cycle: Option<u32>,
+    /// The retract plane, the depth and the peck of the cycle, as written (in the units of the program, kept for the next hole).
+    cycle_r: Option<f64>,
+    cycle_z: Option<f64>,
+    cycle_q: Option<f64>,
+    /// `G99`: the tool comes back to the retract plane and not to the height it had before the cycle.
+    cycle_to_r: bool,
 }
 
 /// The largest offset of `G92` that [`CoordinateOptions::default`] accepts, in millimetres.
@@ -669,6 +679,42 @@ pub struct InterpretOptions {
     pub s0_is_off: bool,
 }
 
+/// How [`interpret_with_cycles`] follows the canned cycles `G81` (drill), `G82` (drill with a dwell) and `G83` (peck drill).
+///
+/// The rule is the one of a drilling cycle of a CNC controller in the XY plane with absolute distances: every hole goes to the position of its
+/// block (the rest of the axes stay), the tool goes to the retract plane `R`, feeds down to `Z` and comes back up with a rapid; with `G98` (the
+/// default of the controller) it comes back to the height it had before the cycle when that was higher than `R`, with `G99` to `R`. `Z`, `R` and
+/// `Q` stay in force for the next hole. `G83` feeds down `Q` at a time and after each peck goes up to `R` with a rapid and comes back down with
+/// a rapid to `clearance_mm` above the depth it had reached. A dwell (`P` of `G82`) moves nothing and is not part of the trace.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct CycleOptions {
+    /// How far above the depth of the last peck a `G83` stops its rapid move down, in millimetres (0: down to the depth itself). Not below zero.
+    pub clearance_mm: f64,
+    /// The most pecks one hole of `G83` may take (a `Q` far smaller than the depth is refused with `cycle-parameter-invalid`).
+    pub max_pecks: usize,
+}
+
+impl Default for CycleOptions {
+    fn default() -> Self {
+        CycleOptions {
+            clearance_mm: 0.0,
+            max_pecks: 1000,
+        }
+    }
+}
+
+/// Walks a program like [`interpret_with`] and also follows the canned cycles `G81`, `G82` and `G83` as the moves they stand for (see [`CycleOptions`]).
+/// Every other canned cycle (`G73`, `G84`..`G89`) and cutter compensation (`G41`, `G42`) are told as unsupported and move nothing, as in [`interpret`].
+/// A cycle with no `R` or no `Z`, a depth that is not below `R`, a `G83` without a positive `Q`, or a cycle in incremental distance mode is
+/// `cycle-parameter-missing` or `cycle-parameter-invalid` and moves nothing.
+pub fn interpret_with_cycles(
+    program: &Program,
+    options: &InterpretOptions,
+    cycles: &CycleOptions,
+) -> Trace {
+    walk(program, options, None, Some(cycles)).0
+}
+
 /// Walks a program, keeping the modal state, and returns its motions.
 pub fn interpret(program: &Program) -> Trace {
     interpret_with(program, &InterpretOptions::default())
@@ -676,7 +722,7 @@ pub fn interpret(program: &Program) -> Trace {
 
 /// Like [`interpret`] with the options of your own.
 pub fn interpret_with(program: &Program, options: &InterpretOptions) -> Trace {
-    walk(program, options, None).0
+    walk(program, options, None, None).0
 }
 
 /// Like [`interpret_with`], and also follows the commands that move the origin: `G92` (and `G92.1`, `G92.2`, `G92.3`), `G28` and
@@ -691,7 +737,7 @@ pub fn interpret_coordinates(
     options: &InterpretOptions,
     coordinates: &CoordinateOptions,
 ) -> CoordinateTrace {
-    let (trace, state) = walk(program, options, Some(coordinates));
+    let (trace, state) = walk(program, options, Some(coordinates), None);
     CoordinateTrace { trace, state }
 }
 
@@ -699,6 +745,7 @@ fn walk(
     program: &Program,
     options: &InterpretOptions,
     coordinates: Option<&CoordinateOptions>,
+    cycles: Option<&CycleOptions>,
 ) -> (Trace, CoordinateState) {
     let mut state = State {
         inches: false,
@@ -719,6 +766,12 @@ fn walk(
         work: 0,
         g92: Point3::default(),
         g92_on: false,
+        cycles: cycles.copied(),
+        cycle: None,
+        cycle_r: None,
+        cycle_z: None,
+        cycle_q: None,
+        cycle_to_r: false,
     };
     let mut trace = Trace {
         diagnostics: program.diagnostics.clone(),
@@ -1081,11 +1134,19 @@ fn run_block(block: &Block, st: &mut State, trace: &mut Trace, dialect: Dialect)
                     0 | 10 | 20 | 30 => {
                         st.motion = Some((code / 10) as u32);
                         st.cancelled = false;
+                        st.cycle = None;
                     }
                     800 => {
                         st.motion = None;
                         st.cancelled = true;
+                        st.cycle = None;
                     }
+                    810 | 820 | 830 if st.cycles.is_some() => {
+                        st.motion = None;
+                        st.cancelled = false;
+                        st.cycle = Some((code / 10) as u32);
+                    }
+                    980 | 990 if st.cycles.is_some() => st.cycle_to_r = code == 990,
                     930 | 950 => diag(
                         trace,
                         block.line,
@@ -1275,6 +1336,10 @@ fn run_block(block: &Block, st: &mut State, trace: &mut Trace, dialect: Dialect)
     if !has_axis || skip_motion {
         return;
     }
+    if let (Some(cycle), false) = (st.cycle, machine) {
+        run_cycle(block, st, trace, cycle, scale);
+        return;
+    }
     let code = match st.motion {
         Some(code) => code,
         // G80 took the motion mode away
@@ -1313,6 +1378,150 @@ fn run_block(block: &Block, st: &mut State, trace: &mut Trace, dialect: Dialect)
         return;
     }
     run_motion(block, st, trace, code, machine, scale);
+}
+
+/// One move of a cycle from `here`, which is where the tool is afterwards.
+fn cycle_step(
+    block: &Block,
+    st: &mut State,
+    trace: &mut Trace,
+    here: &mut Point3,
+    motion: Motion,
+    to: Point3,
+) {
+    if to != *here {
+        st.position = to;
+        push(block, st, trace, motion, *here, to);
+        *here = to;
+    }
+}
+
+/// A hole of `G81`, `G82` or `G83` at the position of the block (see [`CycleOptions`]).
+fn run_cycle(
+    block: &Block,
+    st: &mut State,
+    trace: &mut Trace,
+    cycle: u32,
+    scale: impl Fn(&State, f64) -> f64,
+) {
+    let options = st.cycles.unwrap_or_default();
+    let refuse = |trace: &mut Trace, code: &'static str, why: String| {
+        diag(trace, block.line, Severity::Error, code, why);
+    };
+    if !st.absolute {
+        refuse(
+            trace,
+            codes::CYCLE_PARAMETER_INVALID,
+            format!("G{cycle} in incremental distance mode (G91) is not followed: the block moved nothing"),
+        );
+        return;
+    }
+    if !st.plane_xy {
+        refuse(
+            trace,
+            codes::PLANE_UNSUPPORTED,
+            format!("G{cycle} outside the XY plane is not followed: the block moved nothing"),
+        );
+        return;
+    }
+    if let Some(v) = block.get('R') {
+        st.cycle_r = Some(v);
+    }
+    if let Some(v) = block.get('Z') {
+        st.cycle_z = Some(v);
+    }
+    if let Some(v) = block.get('Q') {
+        st.cycle_q = Some(v);
+    }
+    let (Some(r), Some(z)) = (st.cycle_r, st.cycle_z) else {
+        refuse(
+            trace,
+            codes::CYCLE_PARAMETER_MISSING,
+            format!(
+                "G{cycle} needs the retract plane (R) and the depth (Z): the block moved nothing"
+            ),
+        );
+        return;
+    };
+    let (r, z) = (scale(st, r), scale(st, z));
+    let offset = active_offset(st);
+    let (r, z) = (shifted(r, offset.z), shifted(z, offset.z));
+    if !r.is_finite() || !z.is_finite() || z >= r {
+        refuse(
+            trace,
+            codes::CYCLE_PARAMETER_INVALID,
+            format!("the depth of G{cycle} ({z:.3} mm) is not below its retract plane ({r:.3} mm): the block moved nothing"),
+        );
+        return;
+    }
+    let peck = if cycle == 83 {
+        let q = st.cycle_q.map(|q| scale(st, q)).unwrap_or(0.0);
+        if !(q > 0.0 && q.is_finite()) {
+            refuse(
+                trace,
+                codes::CYCLE_PARAMETER_MISSING,
+                "G83 needs a peck (Q) above zero: the block moved nothing".to_string(),
+            );
+            return;
+        }
+        if ((r - z) / q).ceil() > options.max_pecks as f64 {
+            refuse(
+                trace,
+                codes::CYCLE_PARAMETER_INVALID,
+                format!(
+                    "G83 would take more than {} pecks: the block moved nothing",
+                    options.max_pecks
+                ),
+            );
+            return;
+        }
+        Some(q)
+    } else {
+        None
+    };
+    st.seen_move = true;
+    let start = st.position;
+    let at = |letter: char, current: f64, shift: f64| match block.get(letter) {
+        Some(v) => shifted(scale(st, v), shift),
+        None => current,
+    };
+    let (x, y) = (at('X', start.x, offset.x), at('Y', start.y, offset.y));
+    // up to the retract plane first when the tool is below it, then across
+    let safe = start.z.max(r);
+    let mut here = start;
+    let mut go = |st: &mut State, trace: &mut Trace, motion: Motion, to: Point3| {
+        cycle_step(block, st, trace, &mut here, motion, to);
+    };
+    go(st, trace, Motion::Rapid, Point3 { z: safe, ..start });
+    go(st, trace, Motion::Rapid, Point3 { x, y, z: safe });
+    go(st, trace, Motion::Rapid, Point3 { x, y, z: r });
+    if st.feed == 0.0 {
+        diag(
+            trace,
+            block.line,
+            Severity::Warning,
+            codes::FEED_MISSING,
+            "a cutting move was made with no feed rate set",
+        );
+    }
+    match peck {
+        None => go(st, trace, Motion::Linear, Point3 { x, y, z }),
+        Some(q) => {
+            let mut depth = r;
+            while depth > z {
+                let next = (depth - q).max(z);
+                go(st, trace, Motion::Linear, Point3 { x, y, z: next });
+                depth = next;
+                if depth > z {
+                    go(st, trace, Motion::Rapid, Point3 { x, y, z: r });
+                    let down = (depth + options.clearance_mm.max(0.0)).min(r);
+                    go(st, trace, Motion::Rapid, Point3 { x, y, z: down });
+                }
+            }
+        }
+    }
+    let back = if st.cycle_to_r { r } else { safe };
+    go(st, trace, Motion::Rapid, Point3 { x, y, z: back });
 }
 
 fn run_motion(

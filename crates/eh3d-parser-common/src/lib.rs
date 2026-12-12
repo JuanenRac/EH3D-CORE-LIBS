@@ -219,6 +219,13 @@ pub mod codes {
         REALTIME_CHARACTER = "realtime-character",
         FEED_MODE_UNSUPPORTED = "feed-mode-unsupported",
         WORD_REPEATED = "word-repeated",
+        // G-code canned cycles and HP-GL
+        CYCLE_PARAMETER_MISSING = "cycle-parameter-missing",
+        CYCLE_PARAMETER_INVALID = "cycle-parameter-invalid",
+        HPGL_NUMBER_INVALID = "hpgl-number-invalid",
+        HPGL_COORDINATES_ODD = "hpgl-coordinates-odd",
+        HPGL_GEOMETRY_UNFOLLOWED = "hpgl-geometry-unfollowed",
+        HPGL_SCALING_MISREAD = "hpgl-scaling-misread",
         // what the file leaves to be supposed, or says twice
         FORMAT_ASSUMED = "format-assumed",
         ZEROS_ASSUMED = "zeros-assumed",

@@ -72,6 +72,19 @@
         },
         {
           "desc": {
+            "en": "HP-GL and Bungard plot reader",
+            "es": "lector de planos HP-GL y Bungard",
+            "de": "HP-GL- und Bungard-Plotleser",
+            "fr": "lecteur de tracés HP-GL et Bungard",
+            "it": "lettore di tracciati HP-GL e Bungard",
+            "ja": "HP-GL と Bungard のプロット リーダー",
+            "zh": "HP-GL 与 Bungard 绘图读取器",
+            "pt": "leitor de traçados HP-GL e Bungard"
+          },
+          "name": "eh3d-parser-hpgl/"
+        },
+        {
+          "desc": {
             "en": "raster geometry",
             "es": "geometría de trama",
             "de": "Raster-Geometrie",

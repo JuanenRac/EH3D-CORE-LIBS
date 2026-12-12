@@ -114,6 +114,12 @@ The codes are the constants of `eh3d_parser_common::codes` (re-exported by the t
 | `drill-mode-assumed` | Excellon | Warning | A position after a route with no `G05` was read as a hole; a machine that stays in route mode would not drill it. Given once. An error after `refuse_assumptions`. |
 | `units-conflict` | Gerber, Excellon | Error | The file declares two different units; the last ones are used. |
 | `format-redefined` | Gerber | Error | A second `FS` declares another format; the new one is used from there on. |
+| `cycle-parameter-missing` | G-code | Error | A canned cycle (`G81`, `G82`, `G83`) has no retract plane (`R`) or no depth (`Z`), or `G83` has no peck (`Q`) above zero; read with `interpret_with_cycles`. The block moves nothing. |
+| `cycle-parameter-invalid` | G-code | Error | A canned cycle cannot be followed: its depth is not below its retract plane, it is in incremental distance mode (`G91`) or `G83` would take more pecks than the limit. The block moves nothing. |
+| `hpgl-number-invalid` | HP-GL | Warning | A field of a plotter command is not a number and was left out. |
+| `hpgl-coordinates-odd` | HP-GL | Warning | A position command (`PU`, `PD`, `PA`, `PR`) has a coordinate without its pair; the last one was left out. |
+| `hpgl-geometry-unfollowed` | HP-GL | Error | A command that changes what is cut (a rotation, a rectangle, a polygon, a window, a character) is not followed: the paths after it may be in another place. |
+| `hpgl-scaling-misread` | HP-GL | Error | A scaling (`SC`, `IP`) is not applied as it is written: it has not its four values, or user units are drawn with no `IP` to lay them on. Coordinates are read as plotter units. |
 
 ## When the file does not declare its units
 

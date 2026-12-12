@@ -18,7 +18,7 @@
 
 ---
 
-**Ehrlichkeitscheck - was heute tatsächlich läuft:** drei Rust-Bibliotheken ohne Abhängigkeiten, die Gerber-Ebenen (RS-274X), Excellon-Bohrdateien und G-Code lesen (ein modaler Interpreter für die Dialekte GRBL, Marlin und PlanetCNC). 632 Tests laufen auf einem Computer, einschließlich beschädigter und feindlicher Eingaben. Zwei weitere Bibliotheken schreiben Gerber-X2- und Excellon-Dateien ohne Datum und Version, sodass gleicher Inhalt immer dieselben Bytes ergibt; sie werden durch Schreiben und Zurücklesen mit den Lesern getestet, und noch kein Betrachter und keine Maschine hat ihre Dateien geöffnet. Die Leser stürzen nie ab und melden, was sie nicht verstehen konnten, als Diagnosen mit Zeilennummern. Sie zeichnen nichts, berechnen keinen Werkzeugweg und wurden nicht mit einer Sammlung echter Produktionsdateien erprobt; vier Programme der Suite nutzen sie (EH3D-CAM-DEBUGGER, EH3D-STENCILCAM, EH3D-GERBERVIEWER, EH3D-ISOCAM), und nichts davon lief auf einer Maschine.
+**Ehrlichkeitscheck - was heute tatsächlich läuft:** drei Rust-Bibliotheken ohne Abhängigkeiten, die Gerber-Ebenen (RS-274X), Excellon-Bohrdateien und G-Code lesen (ein modaler Interpreter für die Dialekte GRBL, Marlin und PlanetCNC). 661 Tests laufen auf einem Computer, einschließlich beschädigter und feindlicher Eingaben. Zwei weitere Bibliotheken schreiben Gerber-X2- und Excellon-Dateien ohne Datum und Version, sodass gleicher Inhalt immer dieselben Bytes ergibt; sie werden durch Schreiben und Zurücklesen mit den Lesern getestet, und noch kein Betrachter und keine Maschine hat ihre Dateien geöffnet. Die Leser stürzen nie ab und melden, was sie nicht verstehen konnten, als Diagnosen mit Zeilennummern. Sie zeichnen nichts, berechnen keinen Werkzeugweg und wurden nicht mit einer Sammlung echter Produktionsdateien erprobt; vier Programme der Suite nutzen sie (EH3D-CAM-DEBUGGER, EH3D-STENCILCAM, EH3D-GERBERVIEWER, EH3D-ISOCAM), und nichts davon lief auf einer Maschine.
 
 ---
 
@@ -30,7 +30,7 @@
 |---|---|
 | Version | `0.1.8` |
 | Reifegrad | Funktionsfähig |
-| Tests | 632 |
+| Tests | 661 |
 | Technologie-Stack | Rust |
 | Auf echter Hardware | Nicht zutreffend: Dateileser, nichts hier spricht mit einer Maschine |
 
@@ -47,9 +47,9 @@ Jede Zeile ist ein Teil dieses Repositorys, und die Ampel sagt, wie weit er heut
 | Gerber-Leser | 🟡 | RS-274X: Einheiten, Koordinatenformat, Blenden, Makros, Regionen und Zeichenbefehle werden gelesen; bisher nur Testdateien, keine Sammlung echter Produktionsdateien. |
 | Excellon-Leser | 🟡 | Werkzeuge, Bohrungen, Langlöcher und einfache Fräswege in metrisch oder Zoll werden gelesen; bisher nur Testdateien. |
 | G-Code-Leser | 🟡 | Ein modaler Interpreter für die Dialekte GRBL, Marlin und PlanetCNC liefert absolute Millimeter, Bögen eingeschlossen; Fräserradiuskorrektur und Bearbeitungszyklen werden als nicht unterstützt gemeldet. |
-| Tests | 🟡 | 632 Tests bestehen (`cargo test`): 111 für Gerber, 77 für Excellon, 112 für G-Code und 57 für das gemeinsame Crate, 29 für die Raster-Geometrie, 70 für die Formen und die 2D-Geometrie, 109 für die reine CAM, 19 für den Gerber-Schreiber und 25 für den Excellon-Schreiber, 23 für die Leser der 3D-Modelle, mit beschädigten und feindlichen Eingaben und einem Korpus synthetischer Dateien. |
+| Tests | 🟡 | 661 Tests bestehen (`cargo test`): 112 für Gerber, 77 für Excellon, 122 für G-Code und 58 für das gemeinsame Crate, 29 für die Raster-Geometrie, 73 für die Formen und die 2D-Geometrie, 109 für die reine CAM, 19 für den Gerber-Schreiber und 25 für den Excellon-Schreiber, 23 für die Leser der 3D-Modelle, 14 für den HP-GL-Leser, mit beschädigten und feindlichen Eingaben und einem Korpus synthetischer Dateien. |
 | Sicherheit | 🟡 | Gebaut für Dateien, die andere Personen schicken: nichts stürzt ab, kein Wert wird geraten, und Probleme kommen als Diagnosen mit Zeilennummern zurück; keine unabhängige Prüfung, und nichts hier beurteilt, ob ein G-Code sicher ausführbar ist. |
-| Geometrie und HP-GL | 🟡 | Die 2D-Geometrie (Boolesche Operationen auf Regionen mit Löchern, Offsets, dicke Linien, Vereinfachung, Bogenerkennung) ist gebaut und mit Zufallsformen fester Saat getestet; die Leser für HP-GL und Bungard sind geplant und nicht gebaut. |
+| Geometrie und HP-GL | 🟡 | Die 2D-Geometrie (Boolesche Operationen auf Regionen mit Löchern, Offsets, dicke Linien, Vereinfachung, Bogenerkennung) ist gebaut und mit Zufallsformen fester Saat getestet; der HP-GL- und Bungard-Leser ist gebaut und mit dem Leser von EH3D-COMMON an denselben Plots verglichen. |
 | Nutzung durch andere Programme | 🟡 | Vier Programme der Suite hängen von den Lesern ab (EH3D-CAM-DEBUGGER, EH3D-STENCILCAM, EH3D-GERBERVIEWER, EH3D-ISOCAM); keines lief auf einer Maschine. |
 | Echte Hardware | 🟡 | Nicht zutreffend: Dateileser, nichts hier spricht mit einer Maschine. |
 | Dokumentation | 🟡 | README in acht Sprachen und `docs/READERS.md`, das sagt, was jeder Leser verspricht und was er nicht tut; `docs/UNIFICATION.md` ist der Plan, die zwei Leserpaare der Suite zu beenden, der nicht umgesetzt wurde: beide Paare bleiben und zwei Differenztests halten sie in Übereinstimmung. |
@@ -58,14 +58,14 @@ Jede Zeile ist ein Teil dieses Repositorys, und die Ampel sagt, wie weit er heut
 
 * Der **Gerber-Leser** (`eh3d-parser-gerber`, RS-274X): Einheiten, das Koordinatenformat mit seiner Nullunterdrückung, Blenden (Kreis, Rechteck, Obround, Polygon) und Makros, Regionen, Step-and-Repeat und die Zeichenbefehle. Eine Koordinate, die breiter als ihr Format ist, wird abgewiesen statt geraten.
 * Der **Excellon-Leser** (`eh3d-parser-excellon`): Werkzeuge mit Durchmesser, Vorschub und Drehzahl, Bohrungen, Langlöcher (`G85`) und einfache Fräswege, metrisch oder in Zoll, mit führender oder nachgestellter Nullunterdrückung. Eine Datei, die ihr Format oder ihre Nullen nicht angibt, wird mit den üblichen gelesen und mit einer Warnung gemeldet (`format-assumed`, `zeros-assumed`), die ein Programm zum Fehler machen kann.
-* Der **G-Code-Leser und -Interpreter** (`eh3d-parser-gcode`): Wörter, Kommentare, Zeilennummern und Marlin-Prüfsummen sowie der modale Zustand einer Steuerung (Einheiten, Maßangabe, Vorschub, Spindel, Werkzeug). Jede Bewegung kommt in absoluten Millimetern heraus, Bögen eingeschlossen, mit Schnittlänge, Eilganglänge und Hüllquader des Programms.
+* Der **G-Code-Leser und -Interpreter** (`eh3d-parser-gcode`): Wörter, Kommentare, Zeilennummern und Marlin-Prüfsummen sowie der modale Zustand einer Steuerung (Einheiten, Maßangabe, Vorschub, Spindel, Werkzeug). Jede Bewegung kommt in absoluten Millimetern heraus, Bögen eingeschlossen, mit Schnittlänge, Eilganglänge und Hüllquader des Programms. Die Bohrzyklen G81, G82 und G83 werden nur dann als die Bewegungen befolgt, für die sie stehen, wenn das Programm es verlangt (`interpret_with_cycles`).
 * Die **Raster-Geometrie** (`eh3d-raster`): Längeneinheiten (`8mil`, `0.01in`, `0.2mm`), der exakte euklidische Abstand jeder Zelle eines Rasters zur nächsten belegten Zelle und die Linien, auf denen dieser Abstand einen bestimmten Wert hat, vereinfacht und ausgerichtet.
 * Die **Formen einer Lage** (`eh3d-geometry`): Kreise, Rechtecke, Langlöcher, Leiterbahnen und Flächen in Millimetern mit y nach oben, der Umgebungsrahmen einer Menge davon und die Umwandlung von Gerber-Lagen und Excellon-Bohrdateien in sie, mit einem Hinweis für alles, was nicht gezeichnet wird.
 * Das **reine CAM** (`eh3d-cam`): das Kupfer auf einem Raster, Isolationsbahnen mit den Prüfungen auf Lücken, die das Werkzeug nicht schneiden kann, erzwungene und Füllbahnen, Toleranz- und Entwurfsregelprüfungen, die Reihenfolge und das Kürzen der Pfade, die Ausrichtung an Passmarken, Platinentransformationen, Lötstopp-Öffnungen und alte Gerber-Dateien. Es liest keine Datei von der Platte und schreibt keinen G-Code.
 * **Diagnosen statt Fehlschlägen:** Jeder Leser liefert Zeilen mit einer Schwere (Information, Warnung, Fehler) und der Zeilennummer der Datei und liest weiter.
 * Die **2D-Geometrie** (`eh3d-geometry`, ohne Abhängigkeiten): Regionen mit Löchern, Fläche, Schwerpunkt und Umlaufsinn, Vereinigung, Schnitt, Differenz und Exklusiv-Oder, Offsets mit Toleranz, dicke Linien, die Vereinfachung nach Douglas und Peucker und die Rückgewinnung von Bögen aus Ketten kurzer Linien.
 * Die **3D-Modelle von Bauteilen** (`eh3d-model3d`, ohne Abhängigkeit): VRML 2.0 (`.wrl`) und STEP, auch Baugruppen mit ihren Lagen und Farben, als farbige Dreiecke in ganzen Nanometern, mit Grenzen für Größe, Tiefe und Zahl der Elemente. Nur an Dateien erprobt, die für die Tests geschrieben wurden, und mit keinem CAD-Programm verglichen.
-* **Geplant:** der HP-GL- und Bungard-Leser.
+* Der **HP-GL- und Bungard-Plotleser** (`eh3d-parser-hpgl`): Stifte, Stift oben und unten, absolute und relative Koordinaten, in Sehnen zerlegte Bögen und Kreise und die Skalierung von Benutzereinheiten, als Pfade in Plottereinheiten (0,025 mm). Ein Feld, das keine Zahl ist, eine Koordinate ohne Partner, ein Befehl, der den Schnitt ändert, und eine Skalierung, die nicht wie geschrieben angewendet wird, werden mit ihrer Zeile gemeldet. Pfad für Pfad mit dem Leser von EH3D-COMMON verglichen, den ROUTEPRO und BUNGARD-GUI benutzen.
 
 ## 🧩 Rolle in EH3D
 
@@ -120,6 +120,7 @@ Die Leser nehmen Text von jedem entgegen, daher geht der Entwurf von nachlässig
 | `eh3d-parser-gerber` | `parse(text)`, `decode_coordinate(text, format)` | `GerberFile`: Einheiten, Format, Blenden, Makros, Attribute, `commands`, `ended`, `diagnostics` |
 | `eh3d-parser-excellon` | `parse(text)`, `decode_coordinate(...)` | `ExcellonFile`: Einheiten, Nullunterdrückung, `tools`, `drills`, `slots`, `routes`, `ended`, `diagnostics` |
 | `eh3d-parser-gcode` | `parse(text, dialect)`, dann `interpret(&program)` | `Program` (Blöcke) und `Trace` (Segmente in Millimetern, Hüllquader, Schnitt- und Eilganglängen) |
+| `eh3d-parser-hpgl` | `parse(text)`, `parse_bytes(bytes)` | `Plot`: `paths` (Stift und Punkte in Plottereinheiten), `ignored`, `diagnostics` |
 | `eh3d-raster` | `parse_length(text, bare_unit)`, `distance_mm(on, w, h, res)`, dann `loops(&grid, level)` | `Unit`, Abstände in Millimetern je Zelle und geschlossene Pfade (`Loop`) in Millimetern |
 | `eh3d-geometry` | `from_gerber(&file)`, `from_excellon(&file)`, dann `scene.bounds()` | `Scene` (`Shape` und Hinweise) und `Bounds` in Millimetern |
 | `eh3d-cam` | `from_scene(&scene, margin, res)`, dann `plan(&scene, &plan)` und `close_pieces(...)` | `Bitmap`, `Pass` (geschlossene und offene Pfade in Millimetern), `Hole` und die Befunde der Prüfungen |
@@ -162,7 +163,7 @@ python -I tools/ci_validate.py
 
 ## 🧪 Tests
 
-Die Suite hat 632 Tests (`cargo test`, in der CI unter Windows und Linux ausgeführt): 111 für Gerber, 77 für Excellon, 112 für G-Code und 57 für das gemeinsame Crate, 29 für die Raster-Geometrie, 70 für die Formen und die 2D-Geometrie, 109 für die reine CAM, 19 für den Gerber-Schreiber und 25 für den Excellon-Schreiber, 23 für die Leser der 3D-Modelle. Ein Korpus aus 21 kleinen synthetischen Dateien (`tests/golden/`: Gerber in Zoll und Millimetern, Excellon mit `LZ`/`TZ`, Langlöchern und Fräsbahnen, G-Code für GRBL, Marlin und LinuxCNC, mit CRLF, Latin-1 und beschädigten Dateien) wird von den Lesern gelesen und mit einer neben jeder Datei gespeicherten Zusammenfassung verglichen; `EH3D_REGENERATE=1 cargo test` schreibt die Zusammenfassungen neu, damit die Änderung im Diff sichtbar ist, und dieselben Dateien werden vom Mutationstest auf tausendfache Weise beschädigt. Sie prüfen, dass eine typische Kupferebene und eine typische metrische Datei vollständig gelesen werden, ausgelassene Koordinaten, beide Nullunterdrückungen, Langlöcher, Fräswege, Zoll zu Millimeter, dass jeder Befehl seine Zeile kennt, Bögen nach Mittelpunkt und nach Radius, Vollkreise, modalen Vorschub und modale Bewegung, Marlin-Prüfsummen, nicht unterstützte Funktionen, die gemeldet statt geraten werden, und beschädigte Eingaben: Müll, abgeschnittene Präfixe und sehr lange Zeilen führen nie zum Absturz. Die CI führt außerdem `cargo fmt --check`, `cargo clippy` mit Warnungen als Fehlern und `python -I tools/ci_validate.py` aus. Ein zweiter Korpus aus 14 Platinen (27 Dateien, `tests/corpus/`) wird von einem Test in den Dialekten von Altium, Allegro, EAGLE und KiCad und für jede Funktion des Standards geschrieben, mit einem Manifest (Herkunft, Lizenz, SHA-256) und der normalisierten Lesung jeder Datei als Snapshot; er ist das Sicherheitsnetz für die Umstellung der anderen Gerber-Leser der Suite auf diese Leser. Die 2D-Geometrie wird gegen Orakel geprüft, die ihren Code nicht verwenden (die Fläche einer Vereinigung von Rechtecken, Zelle für Zelle gezählt, die Identitäten zwischen den vier Operationen, die Formel für den Radius eines Bogens), und `tests/field_errors.rs` der drei Leser deckt Fehler ab, die andere CAM-Programme im Einsatz hatten.
+Die Suite hat 661 Tests (`cargo test`, in der CI unter Windows und Linux ausgeführt): 112 für Gerber, 77 für Excellon, 122 für G-Code und 58 für das gemeinsame Crate, 29 für die Raster-Geometrie, 73 für die Formen und die 2D-Geometrie, 109 für die reine CAM, 19 für den Gerber-Schreiber und 25 für den Excellon-Schreiber, 23 für die Leser der 3D-Modelle, 14 für den HP-GL-Leser. Ein Korpus aus 21 kleinen synthetischen Dateien (`tests/golden/`: Gerber in Zoll und Millimetern, Excellon mit `LZ`/`TZ`, Langlöchern und Fräsbahnen, G-Code für GRBL, Marlin und LinuxCNC, mit CRLF, Latin-1 und beschädigten Dateien) wird von den Lesern gelesen und mit einer neben jeder Datei gespeicherten Zusammenfassung verglichen; `EH3D_REGENERATE=1 cargo test` schreibt die Zusammenfassungen neu, damit die Änderung im Diff sichtbar ist, und dieselben Dateien werden vom Mutationstest auf tausendfache Weise beschädigt. Sie prüfen, dass eine typische Kupferebene und eine typische metrische Datei vollständig gelesen werden, ausgelassene Koordinaten, beide Nullunterdrückungen, Langlöcher, Fräswege, Zoll zu Millimeter, dass jeder Befehl seine Zeile kennt, Bögen nach Mittelpunkt und nach Radius, Vollkreise, modalen Vorschub und modale Bewegung, Marlin-Prüfsummen, nicht unterstützte Funktionen, die gemeldet statt geraten werden, und beschädigte Eingaben: Müll, abgeschnittene Präfixe und sehr lange Zeilen führen nie zum Absturz. Die CI führt außerdem `cargo fmt --check`, `cargo clippy` mit Warnungen als Fehlern und `python -I tools/ci_validate.py` aus. Ein zweiter Korpus aus 14 Platinen (27 Dateien, `tests/corpus/`) wird von einem Test in den Dialekten von Altium, Allegro, EAGLE und KiCad und für jede Funktion des Standards geschrieben, mit einem Manifest (Herkunft, Lizenz, SHA-256) und der normalisierten Lesung jeder Datei als Snapshot; er ist das Sicherheitsnetz für die Umstellung der anderen Gerber-Leser der Suite auf diese Leser. Die 2D-Geometrie wird gegen Orakel geprüft, die ihren Code nicht verwenden (die Fläche einer Vereinigung von Rechtecken, Zelle für Zelle gezählt, die Identitäten zwischen den vier Operationen, die Formel für den Radius eines Bogens), und `tests/field_errors.rs` der drei Leser deckt Fehler ab, die andere CAM-Programme im Einsatz hatten.
 
 ## 🏗️ Build und Veröffentlichung
 
@@ -184,6 +185,7 @@ EH3D-CORE-LIBS/
 │   ├── eh3d-parser-gerber/                      Gerber-RS-274X-Leser
 │   ├── eh3d-parser-excellon/                    Leser für Excellon-Bohrdateien
 │   ├── eh3d-parser-gcode/                       G-Code-Leser und modaler Interpreter
+│   ├── eh3d-parser-hpgl/                        HP-GL- und Bungard-Plotleser
 │   ├── eh3d-raster/                             Raster-Geometrie
 │   ├── eh3d-geometry/                           Geometrie einer Lage
 │   ├── eh3d-cam/                                reine CAM
@@ -212,13 +214,13 @@ EH3D-CORE-LIBS/
 
 * Die Leser wurden nur mit Testdateien erprobt, nicht mit einer Sammlung echter Produktionsdateien.
 * Fräserradiuskorrektur (`G41`/`G42`) und Bearbeitungszyklen (`G81`..`G89`) sind Fehler; Werkzeuglängenkorrekturen und Tastzyklen werden gelesen, ihre Wirkung auf die Position wird aber nicht verfolgt; `G92`, `G28`/`G30`, `G53` und `G54`..`G59` verfolgt nur `interpret_coordinates`; Bögen nur in der XY-Ebene.
-* HP-GL und das Bungard-Format sind nicht gebaut.
+* Der G-Code-Interpreter folgt der Fräserkorrektur (G41, G42) nicht, und auch nicht den Zyklen außer G81, G82 und G83.
 * Vier Programme der Suite nutzen die Leser, keines lief auf einer Maschine, und die Leser wurden nicht unabhängig geprüft.
 
 **Als Nächstes**
 
 * Die drei Leser an einer Sammlung echter Dateien erproben und beheben, was sich zeigt.
-* Die Gerber-Leser von PHOENIX-PCB und EH3D-GERBERVIEWER auf diesen umstellen, mit den Snapshots des Korpus als Sicherheitsnetz (`docs/MIGRATION.md`), und die Leser für HP-GL und Bungard bauen.
+* Die Gerber-Leser von PHOENIX-PCB und EH3D-GERBERVIEWER auf diesen umstellen, mit den Snapshots des Korpus als Sicherheitsnetz (`docs/MIGRATION.md`).
 * EH3D-DRILLPRO und die CAM-Programme die Leser statt ihrer eigenen nutzen lassen.
 
 ## 🌍 Sprachen
