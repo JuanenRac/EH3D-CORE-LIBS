@@ -664,17 +664,41 @@ fn drop_straight(mut ring: Vec<IPt>) -> Vec<IPt> {
     }
 }
 
-fn checked(c: Combined) -> Result<Region, BooleanError> {
-    if c.dropped_edges > 0 {
-        Err(BooleanError::Unjoinable)
-    } else {
-        Ok(c.region)
+/// The factors of the grid that an operation is tried again with when edges of its result could not be joined. Where two edges that were meant to meet
+/// are rounded to the grid, the edges of the pieces of a thin region (a track thinner than twice the distance of its offset, with hundreds of short sides
+/// that overlap each other) can end up crossing by a grid step; the same operation on another grid rounds them elsewhere. Inputs whose rings really cross
+/// fail on every grid and are refused as before.
+const RETRY_GRIDS: [f64; 6] = [1.37, 0.73, 2.11, 0.53, 3.17, 0.31];
+
+/// An operation whose result is joined into rings, tried again on other grids (see [`RETRY_GRIDS`]) when some edges could not be joined.
+fn settled(
+    op: Operation,
+    a: &Region,
+    b: &Region,
+    options: &BooleanOptions,
+) -> Result<Region, BooleanError> {
+    let first = combine(op, a, b, options)?;
+    if first.dropped_edges == 0 {
+        return Ok(first.region);
     }
+    for factor in RETRY_GRIDS {
+        let grid = options.grid * factor;
+        if !grid.is_finite() || grid <= 0.0 {
+            continue;
+        }
+        let again = BooleanOptions { grid, ..*options };
+        if let Ok(c) = combine(op, a, b, &again) {
+            if c.dropped_edges == 0 {
+                return Ok(c.region);
+            }
+        }
+    }
+    Err(BooleanError::Unjoinable)
 }
 
 /// The union of two regions.
 pub fn union(a: &Region, b: &Region, options: &BooleanOptions) -> Result<Region, BooleanError> {
-    combine(Operation::Union, a, b, options).and_then(checked)
+    settled(Operation::Union, a, b, options)
 }
 
 /// What two regions have in common.
@@ -683,7 +707,7 @@ pub fn intersection(
     b: &Region,
     options: &BooleanOptions,
 ) -> Result<Region, BooleanError> {
-    combine(Operation::Intersection, a, b, options).and_then(checked)
+    settled(Operation::Intersection, a, b, options)
 }
 
 /// The first region without the second.
@@ -692,12 +716,12 @@ pub fn difference(
     b: &Region,
     options: &BooleanOptions,
 ) -> Result<Region, BooleanError> {
-    combine(Operation::Difference, a, b, options).and_then(checked)
+    settled(Operation::Difference, a, b, options)
 }
 
 /// What is in one of the regions and not in the other.
 pub fn xor(a: &Region, b: &Region, options: &BooleanOptions) -> Result<Region, BooleanError> {
-    combine(Operation::Xor, a, b, options).and_then(checked)
+    settled(Operation::Xor, a, b, options)
 }
 
 /// The union of many regions, joined two by two as a tree so no region is joined to a very large one more than
