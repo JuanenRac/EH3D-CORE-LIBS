@@ -258,6 +258,7 @@ fn a_program_is_read_up_to_its_limits_and_the_cut_is_said_once() {
         &ParseLimits {
             max_blocks: 3,
             max_diagnostics: 100,
+            ..ParseLimits::default()
         },
     );
     assert_eq!(p.blocks.len(), 3);
@@ -275,6 +276,7 @@ fn a_program_is_read_up_to_its_limits_and_the_cut_is_said_once() {
         &ParseLimits {
             max_blocks: 1000,
             max_diagnostics: 5,
+            ..ParseLimits::default()
         },
     );
     assert_eq!(p.diagnostics.len(), 6, "{:?}", p.diagnostics);

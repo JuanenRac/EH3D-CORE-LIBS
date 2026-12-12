@@ -217,6 +217,7 @@ struct Parser<'a, 'l> {
     names: BTreeMap<String, usize>,
     prototypes: BTreeSet<String>,
     values: usize,
+    started: std::time::Instant,
 }
 
 impl<'a> Parser<'a, '_> {
@@ -226,6 +227,12 @@ impl<'a> Parser<'a, '_> {
 
     fn count_value(&mut self) -> Result<(), ModelError> {
         self.values += 1;
+        if self.started.elapsed().as_millis() > u128::from(self.limits.max_ms) {
+            return Err(limit(format!(
+                "the reading took more than {} ms (max_ms)",
+                self.limits.max_ms
+            )));
+        }
         if self.values > self.limits.max_values {
             return Err(limit(format!(
                 "more than {} numbers",
@@ -1063,6 +1070,7 @@ pub fn read_vrml(text: &str, limits: &Limits) -> Result<Model, ModelError> {
         names: BTreeMap::new(),
         prototypes: BTreeSet::new(),
         values: 0,
+        started: std::time::Instant::now(),
     };
     let top = parser.scene()?;
     let mut walker = Walker {

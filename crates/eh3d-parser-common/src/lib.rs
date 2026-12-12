@@ -70,6 +70,37 @@ pub mod i18n;
 pub use i18n::{localize, Language};
 pub use limits::{SizeVerdict, TextLimitError, TextLimits};
 
+/// The time one reading may take, in milliseconds, unless a program gives another (`max_ms` of the limits of each reader).
+pub const DEFAULT_MAX_MS: u64 = 10_000;
+
+/// The time a reading has spent: it begins when the reader begins and is asked at every command, line or entity, so that a file that takes longer than `max_ms` stops the reading
+/// (with the same error as any other limit) instead of holding the program.
+#[derive(Debug, Clone, Copy)]
+pub struct Deadline {
+    started: std::time::Instant,
+    max_ms: u64,
+}
+
+impl Deadline {
+    /// A deadline that begins now.
+    pub fn start(max_ms: u64) -> Deadline {
+        Deadline {
+            started: std::time::Instant::now(),
+            max_ms,
+        }
+    }
+
+    /// Whether the time is up.
+    pub fn expired(&self) -> bool {
+        self.started.elapsed().as_millis() > u128::from(self.max_ms)
+    }
+
+    /// The limit, in milliseconds.
+    pub fn max_ms(&self) -> u64 {
+        self.max_ms
+    }
+}
+
 /// The stable codes of the diagnostics. Each one is documented in `docs/DIAGNOSTICS.md`.
 pub mod codes {
     macro_rules! codes {

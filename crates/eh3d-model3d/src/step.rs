@@ -22,6 +22,7 @@ fn step_limits(limits: &Limits) -> StepLimits {
         max_entities: limits.max_step_entities,
         max_faces: limits.max_step_faces,
         max_triangles: limits.max_triangles,
+        max_ms: limits.max_ms,
         segments_per_turn: limits.segments_per_turn.clamp(8, 720),
         spline: SplineLimits {
             max_degree: 12,

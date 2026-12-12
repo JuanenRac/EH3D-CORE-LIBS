@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **A time limit for every reading (`max_ms`), and tests with hostile files from a fixed seed:** the limits of the Gerber reader (`ParseLimits`), of the drill reader (`ExcellonLimits`), of the G-code reader (`ParseLimits`) and of the models (`Limits` and the limits of STEP of `eh3d-model3d`) have a new field `max_ms` (10000 by default, `eh3d_parser_common::DEFAULT_MAX_MS`, with the small type `Deadline` that the readers share): a file that takes longer than that stops the reading with the error of any other limit (`limit-exceeded` for a Gerber or drill file, `program-too-long` for a G-code program, the kind `Limit` for a VRML or STEP file) and what was read until then is returned. A new test file `tests/hostile.rs` in the Gerber, drill, G-code and 3D model crates damages a sample of each reader from a fixed seed with flipped bits, cuts, repeated pieces, NUL bytes and numbers of a thousand digits or past an integer, and asks for no panic and no loop; others read a file near the default limits inside the time limit and check that a time that is spent stops the reading. A profile `release-checked` (release with the overflow checks on) runs the same tests: `cargo test --profile release-checked -p eh3d-parser-gerber --test hostile`.
+
 ## [0.1.8] - Files are read with their size limit held
 
 - **No workflow runs on a timer any more:** the scheduled triggers (and the notice sent to the central dashboard, where there was one) are removed, so GitHub Actions only works on the software of this repository when it changes or when a person starts it.

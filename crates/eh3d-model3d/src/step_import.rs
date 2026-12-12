@@ -79,6 +79,8 @@ pub struct StepLimits {
     pub max_faces: usize,
     /// The most triangles of all its solids.
     pub max_triangles: usize,
+    /// The longest the reading of the entities may take, in milliseconds.
+    pub max_ms: u64,
     /// The straight pieces that stand for a whole turn of a circle.
     pub segments_per_turn: u32,
     /// The limits of the B-spline curves and surfaces.
@@ -329,7 +331,14 @@ fn without_comments(statement: &str) -> String {
 /// The entities of a file by their number.
 fn entities(text: &str, limits: &StepLimits) -> Result<BTreeMap<usize, Entity>, String> {
     let mut map: BTreeMap<usize, Entity> = BTreeMap::new();
+    let started = std::time::Instant::now();
     for statement in statements(text)? {
+        if started.elapsed().as_millis() > u128::from(limits.max_ms) {
+            return Err(format!(
+                "the reading took longer than the {} ms that the settings allow (max_ms)",
+                limits.max_ms
+            ));
+        }
         let Some(rest) = statement.strip_prefix('#') else {
             return Err(format!(
                 "a statement of the data section does not start with a number: {}",

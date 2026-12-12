@@ -137,6 +137,8 @@ pub struct ParseLimits {
     pub max_blocks: usize,
     /// The most diagnostics kept; the rest are dropped (`too-many-diagnostics`).
     pub max_diagnostics: usize,
+    /// The longest one reading may take, in milliseconds: past it the rest of the program is not read (program-too-long).
+    pub max_ms: u64,
 }
 
 impl Default for ParseLimits {
@@ -144,6 +146,7 @@ impl Default for ParseLimits {
         ParseLimits {
             max_blocks: MAX_BLOCKS,
             max_diagnostics: MAX_DIAGNOSTICS,
+            max_ms: eh3d_parser_common::DEFAULT_MAX_MS,
         }
     }
 }
@@ -153,6 +156,7 @@ pub fn parse_with_limits(text: &str, dialect: Dialect, limits: &ParseLimits) -> 
     let mut blocks = Vec::new();
     let mut diagnostics: Vec<Diagnostic> = Vec::new();
     let mut cut = false;
+    let deadline = eh3d_parser_common::Deadline::start(limits.max_ms);
     // a carriage return ends a line for a controller wherever it stands: what follows it is not part of a comment
     let lines = text
         .split_terminator('\n')
@@ -180,6 +184,18 @@ pub fn parse_with_limits(text: &str, dialect: Dialect, limits: &ParseLimits) -> 
                 code: codes::LINE_TOO_LONG,
                 message: format!("the line is longer than {MAX_LINE_CHARS} characters and was cut"),
             });
+        }
+        if deadline.expired() {
+            diagnostics.push(Diagnostic::new(
+                line,
+                Severity::Error,
+                codes::PROGRAM_TOO_LONG,
+                format!(
+                    "the reading took more than {} ms (max_ms): the rest of the program was not read",
+                    limits.max_ms
+                ),
+            ));
+            break;
         }
         if blocks.len() >= limits.max_blocks {
             diagnostics.push(Diagnostic::new(

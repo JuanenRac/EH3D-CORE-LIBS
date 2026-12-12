@@ -342,6 +342,8 @@ pub struct ParseLimits {
     pub max_block_depth: usize,
     /// The most copies a step and repeat may make (its repeats along X times along Y).
     pub max_repeat_copies: u64,
+    /// The longest one reading may take, in milliseconds: past it the reading stops with a `limit-exceeded` error.
+    pub max_ms: u64,
 }
 
 impl Default for ParseLimits {
@@ -353,6 +355,7 @@ impl Default for ParseLimits {
             max_attributes: 1_000_000,
             max_block_depth: 16,
             max_repeat_copies: 1_000_000,
+            max_ms: eh3d_parser_common::DEFAULT_MAX_MS,
         }
     }
 }
@@ -394,6 +397,7 @@ struct State {
     limits: ParseLimits,
     /// True after a limit was reached: the reading stops.
     stopped: bool,
+    deadline: eh3d_parser_common::Deadline,
     total_commands: usize,
     /// Coordinates are increments of the last point (`G91`, `FS... I`).
     incremental: bool,
@@ -554,6 +558,7 @@ pub fn parse_with_limits(text: &str, limits: &ParseLimits) -> GerberFile {
         },
         limits: limits.clone(),
         stopped: false,
+        deadline: eh3d_parser_common::Deadline::start(limits.max_ms),
         total_commands: 0,
         incremental: false,
         blocks: Vec::new(),
@@ -574,6 +579,10 @@ pub fn parse_with_limits(text: &str, limits: &ParseLimits) -> GerberFile {
     let mut pos = 0;
     let mut line = 1usize;
     while pos < bytes.len() && !st.stopped {
+        if st.deadline.expired() {
+            st.limit_hit(line, "the reading took longer than max_ms");
+            break;
+        }
         let c = bytes[pos];
         if c == b'\n' {
             line += 1;
