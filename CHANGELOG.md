@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **No workflow runs on a timer any more:** the scheduled triggers (and the notice sent to the central dashboard, where there was one) are removed, so GitHub Actions only works on the software of this repository when it changes or when a person starts it.
+
 ## [0.1.7] - A reader of the 3D models of components, and a coordinate with two signs is refused
 
 - **A new library reads the 3D models of components (`eh3d-model3d`, no dependency):** VRML 2.0 (`.wrl`, written from ISO/IEC 14772-1: transforms, `DEF`/`USE`, shapes with their diffuse colour, indexed face sets, boxes, cylinders, cones and spheres; one unit is 2.54 mm by default, as the footprint libraries write it) and STEP with the parts of an assembly in their places and the colours of solids and faces (the geometry is the STEP reader of EH3D-PHOENIX-CAD). The result is coloured triangles in whole nanometres. Files of anyone are expected: limits on bytes, nesting depth, nodes, numbers, corners of a face, parts and triangles, every refusal with a stable code (`model3d-not-recognised`, `model3d-invalid`, `model3d-limit`, `model3d-empty`) and a note for everything a VRML file holds that is not read. Tested only with files written for the tests, damaged ones included; nothing compared with a CAD program.
