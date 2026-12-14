@@ -88,7 +88,7 @@ The codes are the constants of `eh3d_parser_common::codes` (re-exported by the t
 | `word-number-invalid` | G-code | Error | A word has no valid number. |
 | `character-ignored` | G-code, Gerber, Excellon | Error or Warning | A character that is not part of the language was left out, so the line was not read as written (in G-code, a line with only `%`, the start and end of a program, is not reported). In Gerber and Excellon, what stands before the first letter of a block or line (a warning in Excellon when it holds no digit). |
 | `plane-unsupported` | G-code | Error | Only the XY plane is supported for arcs: after `G18` or `G19` an arc is drawn as a line. |
-| `cutter-compensation-unsupported` | G-code, Excellon | Error | `G41` / `G42` are not supported (an Excellon route is kept as it is written). |
+| `cutter-compensation-unsupported` | G-code, Excellon | Error | `G41` / `G42` are not supported by this reading (G-code: see `interpret_compensated`; an Excellon route is kept as it is written). |
 | `canned-cycle-unsupported` | G-code, Excellon | Error | Canned cycles are not supported. In Excellon `G32`, `G33`, `G82`, `G83`, `G84`, `G87`, `M97` and `M98`: no hole is made at their position. |
 | `position-untracked` | G-code | Warning | A command was read but its effect on the position is not tracked. |
 | `negative-feed` | G-code | Error | A negative feed rate was ignored. |
@@ -116,6 +116,8 @@ The codes are the constants of `eh3d_parser_common::codes` (re-exported by the t
 | `format-redefined` | Gerber | Error | A second `FS` declares another format; the new one is used from there on. |
 | `cycle-parameter-missing` | G-code | Error | A canned cycle (`G81`, `G82`, `G83`) has no retract plane (`R`) or no depth (`Z`), or `G83` has no peck (`Q`) above zero; read with `interpret_with_cycles`. The block moves nothing. |
 | `cycle-parameter-invalid` | G-code | Error | A canned cycle cannot be followed: its depth is not below its retract plane, it is in incremental distance mode (`G91`) or `G83` would take more pecks than the limit. The block moves nothing. |
+| `cutter-compensation-tool` | G-code | Error | `interpret_compensated`: a `G41`/`G42` with no `D` word, or with a `D` that is not in the tool table. The program gives no path. |
+| `cutter-compensation-invalid` | G-code | Error | `interpret_compensated`: the path cannot be compensated as a whole (no lead-in or lead-out that holds, no `G40`, a tool too large for a corner or an arc, a command that shifts the positions or changes the tool while it is in force). The program gives no path. |
 | `hpgl-number-invalid` | HP-GL | Warning | A field of a plotter command is not a number and was left out. |
 | `hpgl-coordinates-odd` | HP-GL | Warning | A position command (`PU`, `PD`, `PA`, `PR`) has a coordinate without its pair; the last one was left out. |
 | `hpgl-geometry-unfollowed` | HP-GL | Error | A command that changes what is cut (a rotation, a rectangle, a polygon, a window, a character) is not followed: the paths after it may be in another place. |

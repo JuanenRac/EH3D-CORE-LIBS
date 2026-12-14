@@ -53,9 +53,18 @@ What a controller would run differently from what was read is an error, so that 
 * A cycle with no `R` or no `Z`, or a `G83` with no `Q` above zero, is `cycle-parameter-missing`; a depth that is not below `R`, a cycle in incremental distance mode (`G91`) or outside the XY plane and a `G83` with too many pecks are `cycle-parameter-invalid` (or `plane-unsupported`); the block moves nothing.
 * The values (`clearance_mm`, `max_pecks`) belong in the machine configuration of the program that calls the reader. The rule was written from the description of the cycles by the controllers, and the traces are compared only with the ones worked out by hand in `tests/canned.rs`; nothing was run on a machine.
 
+## Cutter radius compensation (opt in)
+
+`interpret_compensated(&program, &InterpretOptions, &ToolTable)` walks a program like `interpret_with` and also follows `G41` (the tool left of the way of the cut), `G42` (right) and `G40`: the segments are those of the centre of the tool in the XY plane. `ToolTable::set_radius(d, mm)` or `set_diameter(d, mm)` fills the table that the `D` word of the `G41`/`G42` block names; the values are millimetres whatever the units of the program, and they belong in the machine configuration of the caller.
+
+* The first move in XY from `G41`/`G42` on is the lead-in, the first one from `G40` on the lead-out: both straight and at least as long as the radius. The lead-in ends, and the lead-out starts, beside the end of the path it joins (perpendicular to it).
+* An outside corner gets an arc of the radius around the corner; at an inside corner both moves are cut where their offsets cross. A move along Z alone is made where the tool is.
+* The result is `Err` with the diagnostics, and no path at all, when a program that uses compensation cannot be followed as a whole: no `D` or an unknown one (`cutter-compensation-tool`), a tool too large for an inside corner or an arc, a path that turns back, a missing or short lead, no `G40`, `G92`, `G53`, a change of work system or of tool while it is in force (`cutter-compensation-invalid`), any other error of the program, or a position that is not tracked.
+* Only neighbouring moves are checked: a part of the program that comes closer to another part than the radius is not found. No controller was compared; the traces are those worked out by hand in `tests/compensation.rs`, and controllers differ in how they lead in.
+
 ## What is not done
 
-* Cutter radius compensation (`G41`/`G42`) and the canned cycles other than `G81`, `G82` and `G83` (and these three without `interpret_with_cycles`) are errors, and the block moves nothing.
+* `G41`/`G42` outside `interpret_compensated`, and the canned cycles other than `G81`, `G82` and `G83` (and these three without `interpret_with_cycles`) are errors, and the block moves nothing.
 * Tool length offsets and probing cycles are read but their effect on the position is not tracked.
 * The position before the first move is taken as X0 Y0 Z0 of the work coordinate system the program uses; the reader cannot know where the machine really is, so a table limit is only as good as that assumption. `G92`, `G28`, `G30`, `G53`, `G10` and the probing cycles leave the position as it was and are told with the warning `position-untracked`, unless the program is walked with `interpret_coordinates` (next section).
 * Planes other than XY for arcs (`G18` and `G19` are an error and the arc is drawn as a line).

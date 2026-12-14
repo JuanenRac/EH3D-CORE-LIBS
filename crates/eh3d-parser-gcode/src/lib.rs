@@ -19,16 +19,20 @@
 //! [`interpret_coordinates`] also follows `G92`, `G28`, `G30`, `G53` and `G54`..`G59` with the positions and limits of a
 //! [`CoordinateOptions`]; [`interpret`] leaves them untracked and says so.
 //!
-//! Not done: cutter-radius compensation (G41/G42), canned cycles (G81..G89), tool length offsets and
+//! [`interpret_compensated`] follows the cutter-radius compensation (`G41`/`G42`) with a tool table of your own.
+//!
+//! Not done: the canned cycles other than the drilling ones of [`interpret_with_cycles`], tool length offsets and
 //! the Z-probing cycles; they are reported as unsupported.
 
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
 #![warn(clippy::string_slice)]
 
+pub mod compensation;
 pub mod emit;
 pub mod modal;
 
+pub use compensation::{interpret_compensated, ToolTable};
 pub use modal::ModalState;
 
 pub use eh3d_parser_common::{
@@ -604,6 +608,8 @@ struct State {
     cycle_q: Option<f64>,
     /// `G99`: the tool comes back to the retract plane and not to the height it had before the cycle.
     cycle_to_r: bool,
+    /// True for [`interpret_compensated`]: `G41`/`G42` are taken and the moves are the programmed ones, offset afterwards.
+    compensate: bool,
 }
 
 /// The largest offset of `G92` that [`CoordinateOptions::default`] accepts, in millimetres.
@@ -741,13 +747,12 @@ pub fn interpret_coordinates(
     CoordinateTrace { trace, state }
 }
 
-fn walk(
-    program: &Program,
+fn initial_state(
     options: &InterpretOptions,
     coordinates: Option<&CoordinateOptions>,
     cycles: Option<&CycleOptions>,
-) -> (Trace, CoordinateState) {
-    let mut state = State {
+) -> State {
+    State {
         inches: false,
         absolute: true,
         absolute_arc_centre: false,
@@ -772,7 +777,17 @@ fn walk(
         cycle_z: None,
         cycle_q: None,
         cycle_to_r: false,
-    };
+        compensate: false,
+    }
+}
+
+fn walk(
+    program: &Program,
+    options: &InterpretOptions,
+    coordinates: Option<&CoordinateOptions>,
+    cycles: Option<&CycleOptions>,
+) -> (Trace, CoordinateState) {
+    let mut state = initial_state(options, coordinates, cycles);
     let mut trace = Trace {
         diagnostics: program.diagnostics.clone(),
         ..Trace::default()
@@ -1201,6 +1216,7 @@ fn run_block(block: &Block, st: &mut State, trace: &mut Trace, dialect: Dialect)
                             ),
                         );
                     }
+                    410 | 420 if st.compensate => {}
                     410 | 420 => {
                         skip_motion = true;
                         diag(
@@ -1646,6 +1662,12 @@ fn push(block: &Block, st: &State, trace: &mut Trace, motion: Motion, from: Poin
         spindle_on: st.spindle_on && !(st.s0_is_off && st.speed == 0.0),
         tool: st.tool,
     };
+    account(trace, segment);
+}
+
+/// Adds a segment to the trace, with its length and its box.
+fn account(trace: &mut Trace, segment: Segment) {
+    let (from, to, motion) = (segment.from, segment.to, segment.motion);
     let length = match motion {
         Motion::ArcCw { center } | Motion::ArcCcw { center } => arc_length(&segment, center),
         _ => ((to.x - from.x).powi(2) + (to.y - from.y).powi(2) + (to.z - from.z).powi(2)).sqrt(),

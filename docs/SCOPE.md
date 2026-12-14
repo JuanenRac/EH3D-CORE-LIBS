@@ -17,7 +17,7 @@ The one place where the files of the suite are read: three readers with no depen
 
 ## What it will not do
 
-* No reader of HP-GL or of the Bungard plot files yet, and no support for cutter compensation or canned cycles in G-code: they are reported as unsupported and the block moves nothing.
+* No canned cycles in G-code other than the drilling ones: they are reported as unsupported and the block moves nothing.
 * No drawing, no file access in the CAM crate and no G-code written by it: the callers pass text in and get data out.
 * No decision about whether a program is safe to run on a machine (see below).
 * No guessing: a value that does not fit its declared format is refused as a diagnostic, not rounded into something that looks right.

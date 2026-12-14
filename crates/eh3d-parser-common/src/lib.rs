@@ -200,6 +200,8 @@ pub mod codes {
         CHARACTER_IGNORED = "character-ignored",
         PLANE_UNSUPPORTED = "plane-unsupported",
         CUTTER_COMPENSATION_UNSUPPORTED = "cutter-compensation-unsupported",
+        CUTTER_COMPENSATION_TOOL = "cutter-compensation-tool",
+        CUTTER_COMPENSATION_INVALID = "cutter-compensation-invalid",
         CANNED_CYCLE_UNSUPPORTED = "canned-cycle-unsupported",
         NEGATIVE_FEED = "negative-feed",
         NEGATIVE_SPINDLE = "negative-spindle",
