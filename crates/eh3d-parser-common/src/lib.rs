@@ -228,6 +228,12 @@ pub mod codes {
         HPGL_COORDINATES_ODD = "hpgl-coordinates-odd",
         HPGL_GEOMETRY_UNFOLLOWED = "hpgl-geometry-unfollowed",
         HPGL_SCALING_MISREAD = "hpgl-scaling-misread",
+        // post-processors
+        POST_RULES_INVALID = "post-rules-invalid",
+        POST_RULE_MISSING = "post-rule-missing",
+        POST_VALUE_INVALID = "post-value-invalid",
+        POST_ARC_INVALID = "post-arc-invalid",
+        POST_LINE_TOO_LONG = "post-line-too-long",
         // what the file leaves to be supposed, or says twice
         FORMAT_ASSUMED = "format-assumed",
         ZEROS_ASSUMED = "zeros-assumed",

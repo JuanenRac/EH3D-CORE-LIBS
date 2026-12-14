@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/eh3d-parser-common", "crates/eh3d-parser-gerber", "crates/eh3d-parser-excellon", "crates/eh3d-parser-gcode", "crates/eh3d-parser-hpgl", "crates/eh3d-raster", "crates/eh3d-geometry", "crates/eh3d-cam", "crates/eh3d-writer-gerber", "crates/eh3d-writer-excellon", "crates/eh3d-model3d"]
+members = ["crates/eh3d-parser-common", "crates/eh3d-parser-gerber", "crates/eh3d-parser-excellon", "crates/eh3d-parser-gcode", "crates/eh3d-parser-hpgl", "crates/eh3d-raster", "crates/eh3d-geometry", "crates/eh3d-cam", "crates/eh3d-writer-gerber", "crates/eh3d-writer-excellon", "crates/eh3d-model3d", "crates/eh3d-post"]
 
 [workspace.package]
 version = "0.1.8"

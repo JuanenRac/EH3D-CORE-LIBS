@@ -118,6 +118,11 @@ The codes are the constants of `eh3d_parser_common::codes` (re-exported by the t
 | `cycle-parameter-invalid` | G-code | Error | A canned cycle cannot be followed: its depth is not below its retract plane, it is in incremental distance mode (`G91`) or `G83` would take more pecks than the limit. The block moves nothing. |
 | `cutter-compensation-tool` | G-code | Error | `interpret_compensated`: a `G41`/`G42` with no `D` word, or with a `D` that is not in the tool table. The program gives no path. |
 | `cutter-compensation-invalid` | G-code | Error | `interpret_compensated`: the path cannot be compensated as a whole (no lead-in or lead-out that holds, no `G40`, a tool too large for a corner or an arc, a command that shifts the positions or changes the tool while it is in force). The program gives no path. |
+| `post-rules-invalid` | Post-processor | Error | A rules text has a key that is not known or repeated, a value that is not one of its key or a placeholder that the key cannot fill. |
+| `post-rule-missing` | Post-processor | Error | The toolpath has an operation (a tool change in GRBL, for example) for which the rules have nothing. No program is written. |
+| `post-value-invalid` | Post-processor | Error | A position, feed, speed or wait that is not finite, or a cut with no feed. No program is written. |
+| `post-arc-invalid` | Post-processor | Error | An arc whose two ends are not at the same distance from its centre, or that cannot be told from a whole circle in three decimals. No program is written. |
+| `post-line-too-long` | Post-processor | Error | A line would be longer than `max_line_length` of the rules. No program is written. |
 | `hpgl-number-invalid` | HP-GL | Warning | A field of a plotter command is not a number and was left out. |
 | `hpgl-coordinates-odd` | HP-GL | Warning | A position command (`PU`, `PD`, `PA`, `PR`) has a coordinate without its pair; the last one was left out. |
 | `hpgl-geometry-unfollowed` | HP-GL | Error | A command that changes what is cut (a rotation, a rectangle, a polygon, a window, a character) is not followed: the paths after it may be in another place. |

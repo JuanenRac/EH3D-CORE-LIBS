@@ -62,6 +62,10 @@ What a controller would run differently from what was read is an error, so that 
 * The result is `Err` with the diagnostics, and no path at all, when a program that uses compensation cannot be followed as a whole: no `D` or an unknown one (`cutter-compensation-tool`), a tool too large for an inside corner or an arc, a path that turns back, a missing or short lead, no `G40`, `G92`, `G53`, a change of work system or of tool while it is in force (`cutter-compensation-invalid`), any other error of the program, or a position that is not tracked.
 * Only neighbouring moves are checked: a part of the program that comes closer to another part than the radius is not found. No controller was compared; the traces are those worked out by hand in `tests/compensation.rs`, and controllers differ in how they lead in.
 
+## Post-processors (`eh3d-post`)
+
+`post(&toolpath, &rules)` writes a `Toolpath` (millimetres and millimetres per minute: comments, rapids, lines, arcs in the XY plane, waits, spindle and tool changes) as `PostRules` say. The rules are a text of `key = value` lines (`PostRules::parse`): `name` and `max_line_length` are required; `comment` (`semicolon`, `parentheses`, `none`), `arcs` (`ij`, `lines`), `arc_tolerance_mm`, `dwell_unit` (`s`, `ms`), `preamble` and `postamble` (one line each, repeatable), `spindle_cw` and `spindle_ccw` (`{speed}`), `spindle_off` and `tool_change` (`{tool}`). There is no script and no other placeholder. `GRBL_RULES` is the built-in family; it has no tool change. An arc shorter than the three decimals of the program is written as a line, never as a whole circle. `v_bit_width(tip, angle, depth)` gives the width of the cut of a V bit. No controller was run.
+
 ## What is not done
 
 * `G41`/`G42` outside `interpret_compensated`, and the canned cycles other than `G81`, `G82` and `G83` (and these three without `interpret_with_cycles`) are errors, and the block moves nothing.

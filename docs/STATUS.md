@@ -6,7 +6,7 @@ EH3D-CORE-LIBS works on a computer: the four readers, the two writers, the raste
 
 ## Capabilities
 
-The official state of each capability is in `REQUIREMENTS.md`. The register has 65 requirements: 60 implemented, 1 prototype, 4 planned and 0 validated. By progress: 60 done, 1 partial, 2 pending and 2 blocked. This page never states a state that `REQUIREMENTS.md` does not.
+The official state of each capability is in `REQUIREMENTS.md`. The register has 67 requirements: 62 implemented, 1 prototype, 4 planned and 0 validated. By progress: 62 done, 1 partial, 2 pending and 2 blocked. This page never states a state that `REQUIREMENTS.md` does not.
 
 ## Open questions
 

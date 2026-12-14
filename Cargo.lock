@@ -64,6 +64,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "eh3d-post"
+version = "0.1.7"
+dependencies = [
+ "eh3d-parser-common",
+ "eh3d-parser-gcode",
+]
+
+[[package]]
 name = "eh3d-raster"
 version = "0.1.8"
 
