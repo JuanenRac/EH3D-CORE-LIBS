@@ -16,3 +16,6 @@ eh3d-parser-common = { path = "../eh3d-parser-common", version = ">=0.0.2" }
 [dev-dependencies]
 # the reader of the plot files of the Bungard machines, compared with this one on the same files (tests/differential.rs)
 eh3d-bungard-formats = { path = "../../../EH3D-COMMON/crates/formats", version = ">=0.0.1" }
+
+[lints]
+workspace = true

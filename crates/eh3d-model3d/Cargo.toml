@@ -11,3 +11,6 @@ description = "The 3D models of electronic components as coloured triangles in n
 readme = "../../README.md"
 
 [dependencies]
+
+[lints]
+workspace = true

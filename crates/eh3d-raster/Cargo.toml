@@ -10,3 +10,6 @@ description = "Raster geometry of the EH3D Fabrication Suite: units of length, t
 readme = "../../README.md"
 
 [dependencies]
+
+[lints]
+workspace = true

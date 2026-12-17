@@ -11,3 +11,6 @@ readme = "../../README.md"
 
 [dependencies]
 eh3d-parser-excellon = { path = "../eh3d-parser-excellon", version = ">=0.0.2" }
+
+[lints]
+workspace = true

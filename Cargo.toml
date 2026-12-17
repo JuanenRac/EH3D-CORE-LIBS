@@ -10,6 +10,17 @@ license = "GPL-3.0-or-later"
 authors = ["JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>"]
 repository = "https://github.com/JuanenRac/EH3D-CORE-LIBS"
 
+[workspace.lints.rust]
+# unsafe code is refused; a module that really needs it says so with an explicit #[allow(unsafe_code)] and a comment that gives the reason
+unsafe_code = "deny"
+
+[workspace.lints.clippy]
+# the groups the CI already runs with warnings as errors, plus the three macros that must not reach a release
+all = { level = "deny", priority = -1 }
+dbg_macro = "deny"
+todo = "deny"
+unimplemented = "deny"
+
 [profile.release]
 opt-level = 3
 lto = true

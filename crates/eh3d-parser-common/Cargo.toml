@@ -10,3 +10,6 @@ description = "What the Gerber, Excellon and G-code readers of the EH3D Fabricat
 publish = false
 
 [dependencies]
+
+[lints]
+workspace = true

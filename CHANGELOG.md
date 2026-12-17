@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **The lints are the same block in every Rust repository of the suite:** `[workspace.lints.rust]` refuses unsafe code and `[workspace.lints.clippy]` denies the default groups plus `dbg_macro`, `todo` and `unimplemented`; every package takes the block with `[lints] workspace = true`.
+
 ## [0.1.9] - Plots are read, cutter compensation is followed and G-code is written by declarative post-processors
 
 - **Toolpaths and declarative G-code post-processors (`eh3d-post`):** a new crate with a machine-independent form of a toolpath (`Toolpath`, `Op`), the width of the cut of a V bit (`v_bit_width`) and `post(&toolpath, &PostRules)`, where the rules are `key = value` lines and never scripts. GRBL is the built-in family (`PostRules::grbl`, `GRBL_RULES`); arcs are written with `I`/`J` or cut into lines within a tolerance. An operation with no rule, a value that is not finite, an arc that cannot be written or a line too long for the controller refuses the whole program (`post-rules-invalid`, `post-rule-missing`, `post-value-invalid`, `post-arc-invalid`, `post-line-too-long`, in the eight languages). Compared with a program written by hand and read back with the G-code reader (`tests/post.rs`); the programs of the suite have not been moved to it. Host-tested only.

@@ -12,3 +12,6 @@ readme = "../../README.md"
 [dependencies]
 eh3d-geometry = { path = "../eh3d-geometry", version = ">=0.0.3" }
 eh3d-raster = { path = "../eh3d-raster", version = ">=0.0.3" }
+
+[lints]
+workspace = true
