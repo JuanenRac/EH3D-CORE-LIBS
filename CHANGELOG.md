@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **The Excellon and Gerber readers are compared with the readers of the Bungard formats on the private collection of samples:** `tests/differential_corpus.rs` of both crates reads every drill file and every outline of the collection named by `EH3D_CORPUS` with the two readers and compares what both must agree on (the holes of each tool and the order of the tools; the ends of the outline inside the box of the other path), naming a sample only by its number and a short hash; without the variable it says `SKIPPED`. On the collection of the owner the two agree on every file that both can read; the drill files of the Bungard dialect are read by the other reader only, so no program moves to this reader yet. 2 new tests.
+
 - **The lints are the same block in every Rust repository of the suite:** `[workspace.lints.rust]` refuses unsafe code and `[workspace.lints.clippy]` denies the default groups plus `dbg_macro`, `todo` and `unimplemented`; every package takes the block with `[lints] workspace = true`.
 
 ## [0.1.9] - Plots are read, cutter compensation is followed and G-code is written by declarative post-processors

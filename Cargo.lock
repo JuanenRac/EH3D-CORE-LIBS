@@ -15,6 +15,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "eh3d-corpus-private"
+version = "0.0.1"
+
+[[package]]
 name = "eh3d-geometry"
 version = "0.1.9"
 dependencies = [
@@ -35,6 +39,7 @@ name = "eh3d-parser-excellon"
 version = "0.1.9"
 dependencies = [
  "eh3d-bungard-formats",
+ "eh3d-corpus-private",
  "eh3d-parser-common",
 ]
 
@@ -50,6 +55,7 @@ name = "eh3d-parser-gerber"
 version = "0.1.9"
 dependencies = [
  "eh3d-bungard-formats",
+ "eh3d-corpus-private",
  "eh3d-parser-common",
  "eh3d-parser-excellon",
  "eh3d-parser-gcode",

@@ -54,3 +54,7 @@ The suite has three readers of Gerber files: the one in this repository, `phoeni
 ## If something goes wrong
 
 The switch of step 5 is the way back: set the old reader as the default again and keep the comparison running. The corpus and the snapshots stay.
+
+## The private collection of samples
+
+`crates/eh3d-parser-excellon/tests/differential_corpus.rs` and `crates/eh3d-parser-gerber/tests/differential_corpus.rs` run the comparison of the readers on the collection of files named by `EH3D_CORPUS` (without the variable they say `SKIPPED` and pass; with `EH3D_CORPUS_REQUIRED=1` a missing folder or an empty result fails). They print one `DIFFERENTIAL` line with how many files were compared, how many the readers left to each other and how many disagree, and name a sample by its number and a short hash only. A reader is moved to this one only when every kind of file of the collection has been compared with no disagreement: the drill files of the Bungard dialect are not plain drilling for this reader, so they are read by the other one for now.

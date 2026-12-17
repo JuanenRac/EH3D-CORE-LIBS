@@ -15,6 +15,8 @@ eh3d-parser-common = { path = "../eh3d-parser-common", version = ">=0.0.2" }
 [dev-dependencies]
 # the readers of the Bungard machines, compared with this one on the same files (tests/differential.rs)
 eh3d-bungard-formats = { path = "../../../EH3D-COMMON/crates/formats", version = ">=0.0.1" }
+# the private collection of samples named by EH3D_CORPUS (tests/differential_corpus.rs)
+eh3d-corpus-private = { path = "../../../EH3D-COMMON/crates/corpus", version = ">=0.0.1" }
 
 [lints]
 workspace = true
