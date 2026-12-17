@@ -57,7 +57,7 @@ dependencies = [
 
 [[package]]
 name = "eh3d-parser-hpgl"
-version = "0.1.7"
+version = "0.1.8"
 dependencies = [
  "eh3d-bungard-formats",
  "eh3d-parser-common",
@@ -65,7 +65,7 @@ dependencies = [
 
 [[package]]
 name = "eh3d-post"
-version = "0.1.7"
+version = "0.1.8"
 dependencies = [
  "eh3d-parser-common",
  "eh3d-parser-gcode",
