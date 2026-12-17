@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/eh3d-parser-common", "crates/eh3d-parser-gerber", "crates/eh3d-parser-excellon", "crates/eh3d-parser-gcode", "crates/eh3d-raster", "crates/eh3d-geometry", "crates/eh3d-cam", "crates/eh3d-writer-gerber", "crates/eh3d-writer-excellon", "crates/eh3d-model3d"]
+members = ["crates/eh3d-parser-common", "crates/eh3d-parser-gerber", "crates/eh3d-parser-excellon", "crates/eh3d-parser-gcode", "crates/eh3d-parser-hpgl", "crates/eh3d-raster", "crates/eh3d-geometry", "crates/eh3d-cam", "crates/eh3d-writer-gerber", "crates/eh3d-writer-excellon", "crates/eh3d-model3d", "crates/eh3d-post"]
 
 [workspace.package]
 version = "0.1.8"
@@ -13,3 +13,8 @@ repository = "https://github.com/JuanenRac/EH3D-CORE-LIBS"
 [profile.release]
 opt-level = 3
 lto = true
+
+# the release build with the checks of overflow on, for the tests of hostile files: `cargo test --profile release-checked -p eh3d-parser-gerber --test hostile` (an integer that overflows is a panic, not a wrap)
+[profile.release-checked]
+inherits = "release"
+overflow-checks = true

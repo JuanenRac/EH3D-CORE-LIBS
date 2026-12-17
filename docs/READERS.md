@@ -1,6 +1,6 @@
 # What each reader promises
 
-All three readers (`eh3d-parser-gerber`, `eh3d-parser-excellon`, `eh3d-parser-gcode`) share the same rules.
+All four readers (`eh3d-parser-gerber`, `eh3d-parser-excellon`, `eh3d-parser-gcode`, `eh3d-parser-hpgl`) share the same rules.
 
 ## The rules
 
@@ -44,15 +44,46 @@ What a controller would run differently from what was read is an error, so that 
 * A `G92` offset larger than `max_offset_mm` (100000 by default) is refused with `offset-out-of-range`; `G92` with no axis word is `g92-axes-missing`.
 * Every value (reference positions, work origins, the limit) belongs in the machine configuration of the program that calls the reader; none is in this crate.
 
+## Canned drilling cycles (opt in)
+
+`interpret_with_cycles(&program, &InterpretOptions, &CycleOptions)` walks a program like `interpret_with` and also follows `G81`, `G82` and `G83` as the moves they stand for. Without it every canned cycle is an error and the block moves nothing, as before. The rule is the one of a drilling cycle of a CNC controller, in the XY plane and with absolute distances:
+
+* A block with an axis word while a cycle is in force is one hole at its `X` and `Y` (the axis that is not written stays). The tool goes up to the retract plane `R` if it is below it, goes across at the height it had (or at `R`, whichever is higher), goes down to `R` with a rapid, feeds down to `Z`, and comes back up with a rapid: to the height it had before the cycle with `G98` (the default), to `R` with `G99`. A cycle ends with `G80` or any other motion code.
+* `R`, `Z` and `Q` stay in force for the next hole. `G82` is `G81` (a dwell moves nothing and is not part of the trace). `G83` feeds down `Q` at a time, goes up to `R` with a rapid after each peck and comes back down with a rapid to `CycleOptions::clearance_mm` above the depth it had reached (zero by default); a `Q` that would take more than `CycleOptions::max_pecks` (1000) pecks is refused.
+* A cycle with no `R` or no `Z`, or a `G83` with no `Q` above zero, is `cycle-parameter-missing`; a depth that is not below `R`, a cycle in incremental distance mode (`G91`) or outside the XY plane and a `G83` with too many pecks are `cycle-parameter-invalid` (or `plane-unsupported`); the block moves nothing.
+* The values (`clearance_mm`, `max_pecks`) belong in the machine configuration of the program that calls the reader. The rule was written from the description of the cycles by the controllers, and the traces are compared only with the ones worked out by hand in `tests/canned.rs`; nothing was run on a machine.
+
+## Cutter radius compensation (opt in)
+
+`interpret_compensated(&program, &InterpretOptions, &ToolTable)` walks a program like `interpret_with` and also follows `G41` (the tool left of the way of the cut), `G42` (right) and `G40`: the segments are those of the centre of the tool in the XY plane. `ToolTable::set_radius(d, mm)` or `set_diameter(d, mm)` fills the table that the `D` word of the `G41`/`G42` block names; the values are millimetres whatever the units of the program, and they belong in the machine configuration of the caller.
+
+* The first move in XY from `G41`/`G42` on is the lead-in, the first one from `G40` on the lead-out: both straight and at least as long as the radius. The lead-in ends, and the lead-out starts, beside the end of the path it joins (perpendicular to it).
+* An outside corner gets an arc of the radius around the corner; at an inside corner both moves are cut where their offsets cross. A move along Z alone is made where the tool is.
+* The result is `Err` with the diagnostics, and no path at all, when a program that uses compensation cannot be followed as a whole: no `D` or an unknown one (`cutter-compensation-tool`), a tool too large for an inside corner or an arc, a path that turns back, a missing or short lead, no `G40`, `G92`, `G53`, a change of work system or of tool while it is in force (`cutter-compensation-invalid`), any other error of the program, or a position that is not tracked.
+* Only neighbouring moves are checked: a part of the program that comes closer to another part than the radius is not found. No controller was compared; the traces are those worked out by hand in `tests/compensation.rs`, and controllers differ in how they lead in.
+
+## Post-processors (`eh3d-post`)
+
+`post(&toolpath, &rules)` writes a `Toolpath` (millimetres and millimetres per minute: comments, rapids, lines, arcs in the XY plane, waits, spindle and tool changes) as `PostRules` say. The rules are a text of `key = value` lines (`PostRules::parse`): `name` and `max_line_length` are required; `comment` (`semicolon`, `parentheses`, `none`), `arcs` (`ij`, `lines`), `arc_tolerance_mm`, `dwell_unit` (`s`, `ms`), `preamble` and `postamble` (one line each, repeatable), `spindle_cw` and `spindle_ccw` (`{speed}`), `spindle_off` and `tool_change` (`{tool}`). There is no script and no other placeholder. `GRBL_RULES` is the built-in family; it has no tool change. An arc shorter than the three decimals of the program is written as a line, never as a whole circle. `v_bit_width(tip, angle, depth)` gives the width of the cut of a V bit. No controller was run.
+
 ## What is not done
 
-* Cutter radius compensation (`G41`/`G42`) and canned cycles (`G81`..`G89`) are errors, and the block moves nothing.
+* `G41`/`G42` outside `interpret_compensated`, and the canned cycles other than `G81`, `G82` and `G83` (and these three without `interpret_with_cycles`) are errors, and the block moves nothing.
 * Tool length offsets and probing cycles are read but their effect on the position is not tracked.
 * The position before the first move is taken as X0 Y0 Z0 of the work coordinate system the program uses; the reader cannot know where the machine really is, so a table limit is only as good as that assumption. `G92`, `G28`, `G30`, `G53`, `G10` and the probing cycles leave the position as it was and are told with the warning `position-untracked`, unless the program is walked with `interpret_coordinates` (next section).
 * Planes other than XY for arcs (`G18` and `G19` are an error and the arc is drawn as a line).
-* HP-GL and the Bungard format are planned.
 * The pattern offset of Excellon (`M02X..`) and a drill file without a header whose format has to be guessed are not read: the first is an error so that no hole is invented, the second is read with the format of the caller (`ExcellonDefaults`).
 * None of this has been tried on a collection of real production files, and nothing here decides whether a program is safe to run on a machine.
+
+## HP-GL and Bungard plots (`eh3d-parser-hpgl`)
+
+`parse(text)` (and `parse_with(text, chords_per_circle, &ParseLimits)`, `parse_bytes(bytes)`) reads a plot into a `Plot`: `paths` (each with its pen and its points in whole plotter units, 0.025 mm, origin at the lower left corner), `ignored` (how many commands it does not follow and draw nothing) and `diagnostics`.
+
+* **Read**: `IN`, `DF`, `SP`, `PU`, `PD`, `PA`, `PR`, the arcs and the circles (`AA`, `AR`, `CI`, cut into chords: 72 to a circle by default, or the number the machine configuration asks for) and the scaling of user units (`SC` laid on the two points of `IP`). `PA` and `PR` set how the coordinates of the following `PU` and `PD` are read, until the other one, `IN` or `DF`.
+* **Told, with the line**: `hpgl-number-invalid` (a field that is not a number is left out), `hpgl-coordinates-odd` (the last coordinate has no pair and is left out), `hpgl-geometry-unfollowed` (a command that changes what is cut, such as a rotation, a rectangle, a polygon, a window or a character, is not followed: an `RO`, `IW`, `IR` or `CT` with no argument only puts things back and is not told) and `hpgl-scaling-misread` (an `SC` or `IP` without its four values, or user units drawn with no `IP` to lay them on).
+* **Bounded**: `ParseLimits` holds the most points (20 million), the most diagnostics (100000) and the longest reading (`max_ms`, 10 seconds); past a limit the rest is not read and `limit-exceeded` says so. An arc or a circle is cut into at most 720 chords whatever the file asks.
+* **Compared**: `tests/differential.rs` reads the same plots, fixed and from a generator with a fixed seed, with the reader of EH3D-COMMON that ROUTEPRO and BUNGARD-GUI use, and checks that the paths, the pens, the commands left out and the problems told (line and kind) are the same. The one difference is a number such as `inf` or `1e999`, which that reader takes as the largest whole number and this one tells as not a number. The programs have not been moved to this reader.
+* Not done: the commands that change what is cut (see above), a plot in the 7475A binary encoding, and any proof that a plotter or a routing machine draws what is read; nothing here has run on a machine.
 
 ## The modal codes of a program
 

@@ -77,6 +77,8 @@ pub struct Limits {
     /// The nanometres of one unit of a VRML file. The specification says metres; the footprint
     /// libraries that use VRML write tenths of an inch, which is the default (2 540 000).
     pub vrml_unit_nm: i64,
+    /// The longest one reading may take, in milliseconds (a VRML or STEP file that takes longer is refused with the kind `Limit`).
+    pub max_ms: u64,
 }
 
 impl Default for Limits {
@@ -93,6 +95,7 @@ impl Default for Limits {
             max_parts: 4_096,
             segments_per_turn: 24,
             vrml_unit_nm: 2_540_000,
+            max_ms: 10_000,
         }
     }
 }

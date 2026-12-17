@@ -2,15 +2,15 @@
 
 ## Current state
 
-EH3D-CORE-LIBS works on a computer: the three readers, the two writers, the raster and shape geometry and the pure CAM are covered by tests that include damaged and hostile input, a corpus of synthetic files with summaries kept next to each file, a second corpus of boards written in the dialects of the common design tools, differential tests against the other readers of the suite, and oracles that do not use the code under test. They have not been tried on a collection of real production files, the files of the writers have not been opened by a viewer or a machine, and the libraries have had no independent review.
+EH3D-CORE-LIBS works on a computer: the four readers, the two writers, the raster and shape geometry and the pure CAM are covered by tests that include damaged and hostile input, a corpus of synthetic files with summaries kept next to each file, a second corpus of boards written in the dialects of the common design tools, differential tests against the other readers of the suite, and oracles that do not use the code under test. They have not been tried on a collection of real production files, the files of the writers have not been opened by a viewer or a machine, and the libraries have had no independent review.
 
 ## Capabilities
 
-The official state of each capability is in `REQUIREMENTS.md`. The register has 61 requirements: 54 implemented, 1 prototype, 6 planned and 0 validated. By progress: 54 done, 1 partial, 4 pending and 2 blocked. This page never states a state that `REQUIREMENTS.md` does not.
+The official state of each capability is in `REQUIREMENTS.md`. The register has 67 requirements: 62 implemented, 1 prototype, 4 planned and 0 validated. By progress: 62 done, 1 partial, 2 pending and 2 blocked. This page never states a state that `REQUIREMENTS.md` does not.
 
 ## Open questions
 
-* Whether the HP-GL and Bungard reader belongs in this repository or in the program that needs it.
+* Whether the programs that read plots (ROUTEPRO, BUNGARD-GUI, ISOCAM) move to the HP-GL reader of this repository, with the differential test as the safety net, or keep the one of EH3D-COMMON.
 * Whether the crates should use the types of EH3D-COMMON, which would tie their versions together.
 * When the two pairs of readers of the suite are unified: both pairs stay today and two differential tests keep them in agreement.
 

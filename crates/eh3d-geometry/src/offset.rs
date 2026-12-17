@@ -186,9 +186,58 @@ fn check(distance: f64, options: &OffsetOptions) -> Result<(f64, f64), OffsetErr
     Ok((r, step))
 }
 
+/// The grid and tolerance factors an offset is tried again with when the pieces of its band could not be joined (see `settled` in the booleans). A
+/// finer tolerance only makes the circles closer to the true ones, so the promise of the tolerance still holds; a thin region with many short sides
+/// can fail at one grid and join at another.
+const RETRIES: [(f64, f64); 8] = [
+    (1.0, 1.0),
+    (1.37, 1.0),
+    (0.73, 1.0),
+    (1.0, 0.8),
+    (1.37, 0.8),
+    (0.73, 0.8),
+    (1.0, 0.6),
+    (2.11, 0.7),
+];
+
+/// Runs `attempt` with the options as given and, while it is refused for edges that could not be joined, with the other grids and tolerances of
+/// [`RETRIES`]. Any other error is returned at once.
+fn retried(
+    options: &OffsetOptions,
+    attempt: impl Fn(&OffsetOptions) -> Result<Region, OffsetError>,
+) -> Result<Region, OffsetError> {
+    let mut last = Err(OffsetError::Boolean(BooleanError::Unjoinable));
+    for (n, (grid, tolerance)) in RETRIES.into_iter().enumerate() {
+        let tried = OffsetOptions {
+            tolerance: options.tolerance * tolerance,
+            boolean: BooleanOptions {
+                grid: options.boolean.grid * grid,
+                ..options.boolean
+            },
+        };
+        match attempt(&tried) {
+            Err(OffsetError::Boolean(BooleanError::Unjoinable)) => {
+                last = Err(OffsetError::Boolean(BooleanError::Unjoinable));
+            }
+            // a finer tolerance may ask for more sides than allowed: that attempt is only skipped
+            Err(OffsetError::TooFine) if n > 0 => {}
+            other => return other,
+        }
+    }
+    last
+}
+
 /// A region grown by `distance` (shrunk when it is negative). A distance of zero returns the region cleaned by the
 /// booleans (no corner on a line, outer rings counterclockwise, holes clockwise).
 pub fn offset(
+    region: &Region,
+    distance: f64,
+    options: &OffsetOptions,
+) -> Result<Region, OffsetError> {
+    retried(options, |tried| offset_once(region, distance, tried))
+}
+
+fn offset_once(
     region: &Region,
     distance: f64,
     options: &OffsetOptions,
@@ -210,6 +259,15 @@ pub fn offset(
 /// shape of a track drawn with a round aperture, or of the path of a round tool). A path of one point is a disc, and
 /// `closed` joins the last point to the first.
 pub fn stroke(
+    path: &[Pt],
+    width: f64,
+    closed: bool,
+    options: &OffsetOptions,
+) -> Result<Region, OffsetError> {
+    retried(options, |tried| stroke_once(path, width, closed, tried))
+}
+
+fn stroke_once(
     path: &[Pt],
     width: f64,
     closed: bool,

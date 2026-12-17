@@ -72,6 +72,19 @@
         },
         {
           "desc": {
+            "en": "HP-GL and Bungard plot reader",
+            "es": "lector de planos HP-GL y Bungard",
+            "de": "HP-GL- und Bungard-Plotleser",
+            "fr": "lecteur de tracés HP-GL et Bungard",
+            "it": "lettore di tracciati HP-GL e Bungard",
+            "ja": "HP-GL と Bungard のプロット リーダー",
+            "zh": "HP-GL 与 Bungard 绘图读取器",
+            "pt": "leitor de traçados HP-GL e Bungard"
+          },
+          "name": "eh3d-parser-hpgl/"
+        },
+        {
+          "desc": {
             "en": "raster geometry",
             "es": "geometría de trama",
             "de": "Raster-Geometrie",
@@ -147,6 +160,19 @@
             "pt": "modelos 3D de componentes: VRML 2.0 e STEP com montagens e cores"
           },
           "name": "eh3d-model3d/"
+        },
+        {
+          "desc": {
+            "en": "toolpaths and declarative G-code post-processors",
+            "es": "trayectorias y postprocesadores declarativos de G-code",
+            "de": "Werkzeugbahnen und deklarative G-Code-Postprozessoren",
+            "fr": "trajectoires et post-processeurs G-code déclaratifs",
+            "it": "percorsi utensile e post-processori G-code dichiarativi",
+            "ja": "ツールパスと宣言的な G コード ポストプロセッサ",
+            "zh": "刀具路径与声明式 G 代码后处理器",
+            "pt": "percursos e pós-processadores declarativos de G-code"
+          },
+          "name": "eh3d-post/"
         }
       ],
       "sub": {

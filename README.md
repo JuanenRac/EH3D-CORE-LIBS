@@ -18,7 +18,7 @@
 
 ---
 
-**Honesty check - what actually runs today:** three Rust libraries with no dependencies that read Gerber (RS-274X) layers, Excellon drill files and G-code (a modal interpreter for the GRBL, Marlin and PlanetCNC dialects). 620 tests run on a computer, including damaged and hostile input. Two more libraries write Gerber X2 and Excellon files without dates or versions, so the same content always gives the same bytes; they are tested by writing and reading back with the readers, and no viewer or machine has opened their files yet. The readers never panic and report what they could not understand as diagnostics with line numbers. They draw nothing, compute no toolpath and have not been tried on a collection of real production files; four programs of the suite use them (EH3D-CAM-DEBUGGER, EH3D-STENCILCAM, EH3D-GERBERVIEWER, EH3D-ISOCAM) and nothing here has run on a machine.
+**Honesty check - what actually runs today:** three Rust libraries with no dependencies that read Gerber (RS-274X) layers, Excellon drill files and G-code (a modal interpreter for the GRBL, Marlin and PlanetCNC dialects). 679 tests run on a computer, including damaged and hostile input. Two more libraries write Gerber X2 and Excellon files without dates or versions, so the same content always gives the same bytes; they are tested by writing and reading back with the readers, and no viewer or machine has opened their files yet. The readers never panic and report what they could not understand as diagnostics with line numbers. They draw nothing, compute no toolpath and have not been tried on a collection of real production files; four programs of the suite use them (EH3D-CAM-DEBUGGER, EH3D-STENCILCAM, EH3D-GERBERVIEWER, EH3D-ISOCAM) and nothing here has run on a machine.
 
 ---
 
@@ -30,7 +30,7 @@
 |---|---|
 | Version | `0.1.8` |
 | Maturity | Functional |
-| Tests | 620 |
+| Tests | 679 |
 | Stack | Rust |
 | On real hardware | Not applicable: file readers, nothing here talks to a machine |
 
@@ -46,10 +46,10 @@ Each line is one part of this repository and the light says how far it is today.
 |---|---|---|
 | Gerber reader | 🟡 | RS-274X: units, coordinate format, apertures, macros, regions and drawing commands are read; only test files so far, not a collection of real production files. |
 | Excellon reader | 🟡 | Tools, drill hits, slots and simple routes in metric or inches are read; only test files so far. |
-| G-code reader | 🟡 | A modal interpreter for the GRBL, Marlin and PlanetCNC dialects gives absolute millimetres, arcs included; cutter compensation and canned cycles are reported as unsupported. |
-| Tests | 🟡 | 620 tests pass (`cargo test`): 108 on Gerber, 74 on Excellon, 109 on G-code and 57 on the shared crate, 29 on the raster geometry, 70 on the shapes and the 2D geometry, 109 on the pure CAM, 19 on the Gerber writer and 25 on the Excellon writer, 20 on the 3D model readers, with damaged and hostile input and a corpus of synthetic files. |
+| G-code reader | 🟡 | A modal interpreter for the GRBL, Marlin and PlanetCNC dialects gives absolute millimetres, arcs included; cutter compensation is followed with a tool table of the caller (`interpret_compensated`) and reported as unsupported without one; canned cycles other than drilling are reported as unsupported. |
+| Tests | 🟡 | 679 tests pass (`cargo test`): 112 on Gerber, 77 on Excellon, 134 on G-code and 58 on the shared crate, 29 on the raster geometry, 73 on the shapes and the 2D geometry, 109 on the pure CAM, 19 on the Gerber writer and 25 on the Excellon writer, 23 on the 3D model readers, 14 on the HP-GL reader, 6 on the post-processors, with damaged and hostile input and a corpus of synthetic files. |
 | Security | 🟡 | Built for files that other people send: nothing panics, no value is guessed and problems come back as diagnostics with line numbers; no independent review, and nothing here judges whether a G-code is safe to run. |
-| Geometry and HP-GL | 🟡 | The 2D geometry (booleans of regions with holes, offsets, thick lines, simplification, arc recovery) is built and tested with seeded random shapes; the HP-GL and Bungard readers are planned and not built. |
+| Geometry and HP-GL | 🟡 | The 2D geometry (booleans of regions with holes, offsets, thick lines, simplification, arc recovery) is built and tested with seeded random shapes; the HP-GL and Bungard reader is built and compared with the reader of EH3D-COMMON on the same plots. |
 | Use by other programs | 🟡 | Four programs of the suite depend on the readers (EH3D-CAM-DEBUGGER, EH3D-STENCILCAM, EH3D-GERBERVIEWER, EH3D-ISOCAM); none of them has run on a machine. |
 | Real hardware | 🟡 | Not applicable: file readers, nothing here talks to a machine. |
 | Documentation | 🟡 | README in eight languages and `docs/READERS.md`, which says what each reader promises and what it does not do; `docs/UNIFICATION.md` is the plan to end the two pairs of readers of the suite, which was not carried out: both pairs stay and two differential tests keep them in agreement. |
@@ -58,14 +58,15 @@ Each line is one part of this repository and the light says how far it is today.
 
 * The **Gerber reader** (`eh3d-parser-gerber`, RS-274X): units, the coordinate format with its zero suppression, apertures (circle, rectangle, obround, polygon) and macros, regions, step and repeat, and the drawing commands. A coordinate wider than its format is refused instead of guessed.
 * The **Excellon reader** (`eh3d-parser-excellon`): tools with diameter, feed and speed, drill hits, slots (`G85`) and simple routes, in metric or inches, with leading or trailing zero suppression. A file that leaves its format or its zeros unsaid is read with the usual ones and told with a warning (`format-assumed`, `zeros-assumed`) that a program can turn into an error.
-* The **G-code reader and interpreter** (`eh3d-parser-gcode`): words, comments, line numbers and Marlin checksums, and the modal state of a controller (units, distance mode, feed, spindle, tool). Every motion comes out in absolute millimetres, arcs included, with the length of the cut, the length of the rapids and the bounding box of the program.
+* The **G-code reader and interpreter** (`eh3d-parser-gcode`): words, comments, line numbers and Marlin checksums, and the modal state of a controller (units, distance mode, feed, spindle, tool). Every motion comes out in absolute millimetres, arcs included, with the length of the cut, the length of the rapids and the bounding box of the program. The canned drilling cycles G81, G82 and G83 are followed as the moves they stand for only when the program asks for it (`interpret_with_cycles`). Cutter radius compensation (G41 left, G42 right) is followed with `interpret_compensated`: the radius is the one of the `D` word in the tool table of the caller, and a program without it, or one that cannot be followed as a whole, gives no path at all.
 * The **raster geometry** (`eh3d-raster`): units of length (`8mil`, `0.01in`, `0.2mm`), the exact Euclidean distance from every cell of a grid to the nearest occupied cell, and the lines where that distance has a given value, simplified and oriented.
 * The **shapes of a layer** (`eh3d-geometry`): discs, rectangles, obrounds, tracks and regions in millimetres with y up, the bounding box of a set of them, and the conversion of Gerber layers and Excellon drill files into them, with a note for everything that is not drawn.
 * The **pure CAM** (`eh3d-cam`): the copper drawn on a grid, isolation passes with the checks for gaps the tool cannot cut, forced and fill passes, tolerance and design rule checks, the order and the shortening of paths, alignment on fiducials, board transforms, solder mask openings and old-style Gerber. It reads no file from disk and writes no G-code.
 * **Diagnostics instead of failures:** each reader returns lines with a severity (information, warning, error) and the number of the line of the file, and goes on reading.
 * The **2D geometry** (`eh3d-geometry`, no dependency): regions with holes, area, centroid and orientation, union, intersection, difference and exclusive or, offsets with a tolerance, thick lines, the simplification of Douglas and Peucker and the recovery of arcs from chains of short lines.
 * The **3D models of components** (`eh3d-model3d`, no dependency): VRML 2.0 (`.wrl`) and STEP, assemblies with their places and colours included, as coloured triangles in whole nanometres, with limits on size, depth and number of elements. Tried only on files written for the tests and not compared with any CAD program.
-* **Planned:** the HP-GL and Bungard reader.
+* The **HP-GL and Bungard plot reader** (`eh3d-parser-hpgl`): pens, pen up and down, absolute and relative coordinates, arcs and circles cut into chords and the scaling of user units, as paths in plotter units (0.025 mm). A field that is not a number, a coordinate without its pair, a command that changes what is cut and a scaling that is not applied as written are told with their line. Compared path by path with the reader of EH3D-COMMON that ROUTEPRO and BUNGARD-GUI use.
+* The **toolpaths and post-processors** (`eh3d-post`): a machine-independent list of operations and G-code rules written as `key = value` lines, never as scripts. GRBL is built in; an operation with no rule, a value that is not finite, an arc that does not close or a line too long for the controller refuses the whole program.
 
 ## 🧩 Role in EH3D
 
@@ -94,7 +95,7 @@ How the parts of this repository fit together: who uses it, what it holds and wh
 * **No guessing:** a value that does not fit its declared format is refused as a diagnostic, not rounded into something that looks right.
 * **Every command knows its line:** the Gerber operations, the Excellon hits and the G-code blocks carry the line of the file they came from.
 * **Arcs done right:** the G-code interpreter handles arcs with `I`/`J` or with `R`, full circles, absolute arc centres, and reports and draws straight an arc that cannot exist.
-* **Honest about what it skips:** unsupported features (cutter compensation, canned cycles) are errors and the block moves nothing; a GRBL `$` command that is not a question, a word written twice, `G108`/`G95`, blocks after the end and anything left out of a line are errors, and GRBL's own reading is followed (`S1 000` is `S1000`).
+* **Honest about what it skips:** unsupported features (canned cycles, cutter compensation without a tool table) are errors and the block moves nothing; a GRBL `$` command that is not a question, a word written twice, `G108`/`G95`, blocks after the end and anything left out of a line are errors, and GRBL's own reading is followed (`S1 000` is `S1000`).
 * **Smaller things readers and writers needed:** a hole of an undefined tool is not kept with a diameter of 0, `parse_with_units` reads a drill file with the units the caller gives, `interpret_with` reads `M3 S0` as the laser off when asked, the `emit` module writes a number and the standard header of a G-code file in one way, `resolution_warning` tells a grid too coarse for the tool, and `Scene::is_lossy` says that something of a file is not in the scene.
 
 ## 🔒 Security & Safety
@@ -106,7 +107,7 @@ The readers take text from anyone, so the design assumes careless or hostile fil
 | A damaged, truncated or binary file | no panic: every reader returns a result for any text; the tests cut a valid file at every position and feed garbage |
 | A number too wide for its declared format, or an absurd value | refused with an `Error` diagnostic, never rounded or truncated into something plausible |
 | A single line of enormous length | the G-code reader cuts a line at 512 characters (`MAX_LINE_CHARS`) and says so |
-| A G-code feature the interpreter does not model (cutter compensation, canned cycles) | an `Error` diagnostic, and the block moves nothing, so a program is never silently misread |
+| A G-code feature the interpreter does not model (canned cycles, cutter compensation without a tool table) | an `Error` diagnostic, and the block moves nothing, so a program is never silently misread |
 | A corrupted Marlin line | the checksum is verified and a bad one is reported |
 | An arc that cannot exist (the radius is smaller than half the chord) | reported, and drawn straight |
 | Unsafe memory use | the readers are plain safe Rust with no dependencies to audit |
@@ -120,6 +121,8 @@ The readers take text from anyone, so the design assumes careless or hostile fil
 | `eh3d-parser-gerber` | `parse(text)`, `decode_coordinate(text, format)` | `GerberFile`: units, format, apertures, macros, attributes, `commands`, `ended`, `diagnostics` |
 | `eh3d-parser-excellon` | `parse(text)`, `decode_coordinate(...)` | `ExcellonFile`: units, zero suppression, `tools`, `drills`, `slots`, `routes`, `ended`, `diagnostics` |
 | `eh3d-parser-gcode` | `parse(text, dialect)`, then `interpret(&program)` | `Program` (blocks) and `Trace` (segments in millimetres, bounding box, cutting and rapid lengths) |
+| `eh3d-parser-hpgl` | `parse(text)`, `parse_bytes(bytes)` | `Plot`: `paths` (pen and points in plotter units), `ignored`, `diagnostics` |
+| `eh3d-post` | `post(&toolpath, &PostRules::grbl())`, `PostRules::parse(text)` | G-code text, or a `PostError` with a stable code |
 | `eh3d-raster` | `parse_length(text, bare_unit)`, `distance_mm(on, w, h, res)`, then `loops(&grid, level)` | `Unit`, distances in millimetres per cell and closed paths (`Loop`) in millimetres |
 | `eh3d-geometry` | `from_gerber(&file)`, `from_excellon(&file)`, then `scene.bounds()` | `Scene` (`Shape` and notes) and `Bounds` in millimetres |
 | `eh3d-cam` | `from_scene(&scene, margin, res)`, then `plan(&scene, &plan)` and `close_pieces(...)` | `Bitmap`, `Pass` (closed and open paths in millimetres), `Hole` and the findings of the checks |
@@ -162,7 +165,7 @@ python -I tools/ci_validate.py
 
 ## 🧪 Testing
 
-The suite has 620 tests (`cargo test`, run on Windows and Linux in the CI): 108 on Gerber, 74 on Excellon, 109 on G-code and 57 on the crate they share, 29 on the raster geometry, 70 on the shapes and the 2D geometry, 109 on the pure CAM, 19 on the Gerber writer and 25 on the Excellon writer, 20 on the 3D model readers. A corpus of 21 small synthetic files (`tests/golden/`: Gerber in inches and millimetres, Excellon with `LZ`/`TZ`, slots and routes, G-code for GRBL, Marlin and LinuxCNC, with CRLF, Latin-1 and damaged files) is read by the readers and compared with a summary kept next to each file; `EH3D_REGENERATE=1 cargo test` rewrites the summaries so the change shows in the diff, and the same files are damaged in thousands of ways by the mutation test. They check a typical copper layer and a typical metric file read completely, omitted coordinates, both zero suppressions, slots, routes, inches to millimetres, every command knowing its line, arcs by centre and by radius, full circles, modal feed and motion, Marlin checksums, unsupported features reported instead of guessed, and damaged input: garbage, cut prefixes and very long lines never panic. The CI also runs `cargo fmt --check`, `cargo clippy` with warnings as errors and `python -I tools/ci_validate.py`. A second corpus of 14 boards (27 files, `tests/corpus/`) is written by a test in the dialects of Altium, Allegro, EAGLE and KiCad and for each feature of the standard, with a manifest (origin, licence, SHA-256) and the normalised reading of each file as a snapshot; it is the safety net for moving the other Gerber readers of the suite to these readers. The 2D geometry is checked against oracles that do not use its code (the area of a union of rectangles counted cell by cell, the identities between the four operations, the formula of the radius of an arc), and `tests/field_errors.rs` of the three readers covers faults other CAM programs had in the field.
+The suite has 679 tests (`cargo test`, run on Windows and Linux in the CI): 112 on Gerber, 77 on Excellon, 134 on G-code and 58 on the crate they share, 29 on the raster geometry, 73 on the shapes and the 2D geometry, 109 on the pure CAM, 19 on the Gerber writer and 25 on the Excellon writer, 23 on the 3D model readers, 14 on the HP-GL reader, 6 on the post-processors. A corpus of 21 small synthetic files (`tests/golden/`: Gerber in inches and millimetres, Excellon with `LZ`/`TZ`, slots and routes, G-code for GRBL, Marlin and LinuxCNC, with CRLF, Latin-1 and damaged files) is read by the readers and compared with a summary kept next to each file; `EH3D_REGENERATE=1 cargo test` rewrites the summaries so the change shows in the diff, and the same files are damaged in thousands of ways by the mutation test. They check a typical copper layer and a typical metric file read completely, omitted coordinates, both zero suppressions, slots, routes, inches to millimetres, every command knowing its line, arcs by centre and by radius, full circles, modal feed and motion, Marlin checksums, unsupported features reported instead of guessed, and damaged input: garbage, cut prefixes and very long lines never panic. The CI also runs `cargo fmt --check`, `cargo clippy` with warnings as errors and `python -I tools/ci_validate.py`. A second corpus of 14 boards (27 files, `tests/corpus/`) is written by a test in the dialects of Altium, Allegro, EAGLE and KiCad and for each feature of the standard, with a manifest (origin, licence, SHA-256) and the normalised reading of each file as a snapshot; it is the safety net for moving the other Gerber readers of the suite to these readers. The 2D geometry is checked against oracles that do not use its code (the area of a union of rectangles counted cell by cell, the identities between the four operations, the formula of the radius of an arc), and `tests/field_errors.rs` of the three readers covers faults other CAM programs had in the field.
 
 ## 🏗️ Build & Release
 
@@ -184,12 +187,14 @@ EH3D-CORE-LIBS/
 │   ├── eh3d-parser-gerber/                      Gerber RS-274X reader
 │   ├── eh3d-parser-excellon/                    Excellon drill file reader
 │   ├── eh3d-parser-gcode/                       G-code reader and modal interpreter
+│   ├── eh3d-parser-hpgl/                        HP-GL and Bungard plot reader
 │   ├── eh3d-raster/                             raster geometry
 │   ├── eh3d-geometry/                           geometry of a layer
 │   ├── eh3d-cam/                                pure CAM
 │   ├── eh3d-writer-gerber/                      Gerber X2 writer
 │   ├── eh3d-writer-excellon/                    Excellon writer
-│   └── eh3d-model3d/                            3D models of components: VRML 2.0 and STEP with assemblies and colours
+│   ├── eh3d-model3d/                            3D models of components: VRML 2.0 and STEP with assemblies and colours
+│   └── eh3d-post/                               toolpaths and declarative G-code post-processors
 ├── docs/                                        READERS.md, what every reader promises and what it does not do, API.md, what a program can rely on, MIGRATION.md, the plan to move the other Gerber readers to this one, DIAGNOSTICS.md, the diagnostic codes, and the data of the two pictures
 ├── tests/                                       synthetic sample files and their expected summaries
 ├── tools/                                       CI check, README check and the picture tools
@@ -211,14 +216,14 @@ EH3D-CORE-LIBS/
 **Known limits today**
 
 * The readers have only been tried with test files, not with a collection of real production files.
-* Cutter radius compensation (`G41`/`G42`) and canned cycles (`G81`..`G89`) are errors; tool length offsets and probing cycles are read but their effect on the position is not tracked; `G92`, `G28`/`G30`, `G53` and `G54`..`G59` are followed only by `interpret_coordinates`; arcs only in the XY plane.
-* HP-GL and the Bungard format are not built.
+* Canned cycles (`G81`..`G89`), and `G41`/`G42` without a tool table, are errors; tool length offsets and probing cycles are read but their effect on the position is not tracked; `G92`, `G28`/`G30`, `G53` and `G54`..`G59` are followed only by `interpret_coordinates`; arcs only in the XY plane.
+* Cutter compensation (G41, G42) is followed only by `interpret_compensated`, in the XY plane, and only neighbouring moves are checked against each other; the canned cycles other than G81, G82 and G83 are not followed.
 * Four programs of the suite use the readers, none of them has run on a machine, and the readers have had no independent review.
 
 **Next**
 
 * Try the three readers on a collection of real files and fix what they show.
-* Move the Gerber readers of PHOENIX-PCB and EH3D-GERBERVIEWER to this one, with the snapshots of the corpus as the safety net (`docs/MIGRATION.md`), and build the HP-GL and Bungard readers.
+* Move the Gerber readers of PHOENIX-PCB and EH3D-GERBERVIEWER to this one, with the snapshots of the corpus as the safety net (`docs/MIGRATION.md`).
 * Let EH3D-DRILLPRO and the CAM programs use the readers instead of their own.
 
 ## 🌍 Languages

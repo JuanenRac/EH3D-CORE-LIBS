@@ -168,6 +168,8 @@ pub struct ExcellonLimits {
     pub max_repeat: u32,
     /// The most attributes.
     pub max_attributes: usize,
+    /// The longest one reading may take, in milliseconds: past it the reading stops with a `limit-exceeded` error.
+    pub max_ms: u64,
 }
 
 impl Default for ExcellonLimits {
@@ -177,6 +179,7 @@ impl Default for ExcellonLimits {
             max_tools: 100_000,
             max_repeat: 100_000,
             max_attributes: 100_000,
+            max_ms: eh3d_parser_common::DEFAULT_MAX_MS,
         }
     }
 }
@@ -556,11 +559,16 @@ fn parse_inner(text: &str, defaults: &ExcellonDefaults, limits: &ExcellonLimits)
         );
     }
     let mut started = false;
+    let deadline = eh3d_parser_common::Deadline::start(limits.max_ms);
     for (index, raw) in text.lines().enumerate() {
         if st.stopped {
             break;
         }
         let line = index + 1;
+        if deadline.expired() {
+            st.limit_hit(line, "the reading took longer than max_ms");
+            break;
+        }
         let trimmed = raw.trim().trim_start_matches('\u{feff}');
         if trimmed.is_empty() {
             continue;

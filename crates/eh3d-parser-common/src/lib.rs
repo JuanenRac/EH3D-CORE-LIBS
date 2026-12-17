@@ -70,6 +70,37 @@ pub mod i18n;
 pub use i18n::{localize, Language};
 pub use limits::{SizeVerdict, TextLimitError, TextLimits};
 
+/// The time one reading may take, in milliseconds, unless a program gives another (`max_ms` of the limits of each reader).
+pub const DEFAULT_MAX_MS: u64 = 10_000;
+
+/// The time a reading has spent: it begins when the reader begins and is asked at every command, line or entity, so that a file that takes longer than `max_ms` stops the reading
+/// (with the same error as any other limit) instead of holding the program.
+#[derive(Debug, Clone, Copy)]
+pub struct Deadline {
+    started: std::time::Instant,
+    max_ms: u64,
+}
+
+impl Deadline {
+    /// A deadline that begins now.
+    pub fn start(max_ms: u64) -> Deadline {
+        Deadline {
+            started: std::time::Instant::now(),
+            max_ms,
+        }
+    }
+
+    /// Whether the time is up.
+    pub fn expired(&self) -> bool {
+        self.started.elapsed().as_millis() > u128::from(self.max_ms)
+    }
+
+    /// The limit, in milliseconds.
+    pub fn max_ms(&self) -> u64 {
+        self.max_ms
+    }
+}
+
 /// The stable codes of the diagnostics. Each one is documented in `docs/DIAGNOSTICS.md`.
 pub mod codes {
     macro_rules! codes {
@@ -169,6 +200,8 @@ pub mod codes {
         CHARACTER_IGNORED = "character-ignored",
         PLANE_UNSUPPORTED = "plane-unsupported",
         CUTTER_COMPENSATION_UNSUPPORTED = "cutter-compensation-unsupported",
+        CUTTER_COMPENSATION_TOOL = "cutter-compensation-tool",
+        CUTTER_COMPENSATION_INVALID = "cutter-compensation-invalid",
         CANNED_CYCLE_UNSUPPORTED = "canned-cycle-unsupported",
         NEGATIVE_FEED = "negative-feed",
         NEGATIVE_SPINDLE = "negative-spindle",
@@ -188,6 +221,19 @@ pub mod codes {
         REALTIME_CHARACTER = "realtime-character",
         FEED_MODE_UNSUPPORTED = "feed-mode-unsupported",
         WORD_REPEATED = "word-repeated",
+        // G-code canned cycles and HP-GL
+        CYCLE_PARAMETER_MISSING = "cycle-parameter-missing",
+        CYCLE_PARAMETER_INVALID = "cycle-parameter-invalid",
+        HPGL_NUMBER_INVALID = "hpgl-number-invalid",
+        HPGL_COORDINATES_ODD = "hpgl-coordinates-odd",
+        HPGL_GEOMETRY_UNFOLLOWED = "hpgl-geometry-unfollowed",
+        HPGL_SCALING_MISREAD = "hpgl-scaling-misread",
+        // post-processors
+        POST_RULES_INVALID = "post-rules-invalid",
+        POST_RULE_MISSING = "post-rule-missing",
+        POST_VALUE_INVALID = "post-value-invalid",
+        POST_ARC_INVALID = "post-arc-invalid",
+        POST_LINE_TOO_LONG = "post-line-too-long",
         // what the file leaves to be supposed, or says twice
         FORMAT_ASSUMED = "format-assumed",
         ZEROS_ASSUMED = "zeros-assumed",
