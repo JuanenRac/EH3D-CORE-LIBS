@@ -8,7 +8,7 @@ version = "0.0.1"
 
 [[package]]
 name = "eh3d-cam"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "eh3d-geometry",
  "eh3d-raster",
@@ -16,7 +16,7 @@ dependencies = [
 
 [[package]]
 name = "eh3d-geometry"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "eh3d-parser-excellon",
  "eh3d-parser-gerber",
@@ -24,15 +24,15 @@ dependencies = [
 
 [[package]]
 name = "eh3d-model3d"
-version = "0.1.8"
+version = "0.1.9"
 
 [[package]]
 name = "eh3d-parser-common"
-version = "0.1.8"
+version = "0.1.9"
 
 [[package]]
 name = "eh3d-parser-excellon"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "eh3d-bungard-formats",
  "eh3d-parser-common",
@@ -40,14 +40,14 @@ dependencies = [
 
 [[package]]
 name = "eh3d-parser-gcode"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "eh3d-parser-common",
 ]
 
 [[package]]
 name = "eh3d-parser-gerber"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "eh3d-bungard-formats",
  "eh3d-parser-common",
@@ -57,7 +57,7 @@ dependencies = [
 
 [[package]]
 name = "eh3d-parser-hpgl"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "eh3d-bungard-formats",
  "eh3d-parser-common",
@@ -65,7 +65,7 @@ dependencies = [
 
 [[package]]
 name = "eh3d-post"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "eh3d-parser-common",
  "eh3d-parser-gcode",
@@ -73,18 +73,18 @@ dependencies = [
 
 [[package]]
 name = "eh3d-raster"
-version = "0.1.8"
+version = "0.1.9"
 
 [[package]]
 name = "eh3d-writer-excellon"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "eh3d-parser-excellon",
 ]
 
 [[package]]
 name = "eh3d-writer-gerber"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "eh3d-parser-gerber",
 ]
