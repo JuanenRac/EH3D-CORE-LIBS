@@ -4,6 +4,10 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Changed
+
+- The README now starts with the name and e-mail of the author.
+
 - The third-party notices list every dependency of this version again.
 
 - **The Excellon and Gerber readers are compared with the readers of the Bungard formats on the private collection of samples:** `tests/differential_corpus.rs` of both crates reads every drill file and every outline of the collection named by `EH3D_CORPUS` with the two readers and compares what both must agree on (the holes of each tool and the order of the tools; the ends of the outline inside the box of the other path), naming a sample only by its number and a short hash; without the variable it says `SKIPPED`. On the collection of the owner the two agree on every file that both can read; the drill files of the Bungard dialect are read by the other reader only, so no program moves to this reader yet. 2 new tests.
