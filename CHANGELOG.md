@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.2.0] - Bounded readers for HP-GL, Excellon, Gerber and STEP
+
 ### Changed
 
 - **The HP-GL reader keeps its notices short and reads a bounded number of fields (`eh3d-parser-hpgl`):** a notice about a field that is not a number named the whole command, so one command of a megabyte with hundreds of thousands of bad fields kept a hundred thousand copies of it. A notice now carries the first 24 characters of the command, nothing is built once the notices are full, and a command is read up to `MAX_FIELDS` (4096) fields; a longer one is cut and says so once. One new test with a hostile command.
