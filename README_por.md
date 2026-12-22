@@ -24,7 +24,7 @@ GPL-3.0-or-later - see LICENSE
 
 ---
 
-**Verificação de honestidade - o que funciona hoje:** três bibliotecas Rust sem dependências que leem camadas Gerber (RS-274X), ficheiros de furação Excellon e G-code (um intérprete modal dos dialetos GRBL, Marlin e PlanetCNC). 681 testes correm num computador, incluindo entradas danificadas e hostis. Mais duas bibliotecas escrevem ficheiros Gerber X2 e Excellon sem datas nem versões, pelo que o mesmo conteúdo dá sempre os mesmos bytes; são testadas escrevendo e lendo de volta com os leitores, e nenhum visualizador nem máquina abriu ainda os seus ficheiros. Os leitores nunca entram em pânico e comunicam o que não conseguiram entender como diagnósticos com número de linha. Não desenham nada, não calculam nenhuma trajetória e não foram experimentados numa coleção de ficheiros de produção reais; quatro programas da suite usam-nos (EH3D-CAM-DEBUGGER, EH3D-STENCILCAM, EH3D-GERBERVIEWER, EH3D-ISOCAM) e nada aqui foi executado numa máquina.
+**Verificação de honestidade - o que funciona hoje:** três bibliotecas Rust sem dependências que leem camadas Gerber (RS-274X), ficheiros de furação Excellon e G-code (um intérprete modal dos dialetos GRBL, Marlin e PlanetCNC). 681 testes correm num computador, incluindo entradas danificadas e hostis. Mais duas bibliotecas escrevem ficheiros Gerber X2 e Excellon sem datas nem versões, pelo que o mesmo conteúdo dá sempre os mesmos bytes; são testadas escrevendo e lendo de volta com os leitores, e nenhum visualizador nem máquina abriu ainda os seus ficheiros. Os leitores nunca entram em pânico e comunicam o que não conseguiram entender como diagnósticos com número de linha. Não desenham nada, não calculam nenhuma trajetória e não foram experimentados numa coleção de ficheiros de produção reais; nove programas da suite usam-nos (EH3D-AUTOLEVEL, EH3D-CAM-DEBUGGER, EH3D-GERBERVIEWER, EH3D-ISOCAM, EH3D-PHOENIX-CNC, EH3D-PHOENIX-LASER, EH3D-ROUTEPRO, EH3D-SERVER, EH3D-STENCILCAM) e nada aqui foi executado numa máquina.
 
 ---
 
@@ -56,7 +56,7 @@ Cada linha é uma parte deste repositório e a luz diz até onde chega hoje. É 
 | Testes | 🟡 | Passam 681 testes (`cargo test`): 113 de Gerber, 78 de Excellon, 134 de G-code e 58 do crate partilhado, 29 da geometria raster, 73 das formas e da geometria 2D, 109 do CAM puro, 19 do escritor de Gerber e 25 do escritor de Excellon, 23 dos leitores de modelos 3D, 14 do leitor de HP-GL, 6 nos pós-processadores, com entradas danificadas e hostis e um corpus de ficheiros sintéticos. |
 | Segurança | 🟡 | Feitos para ficheiros enviados por outras pessoas: nada entra em pânico, nenhum valor é adivinhado e os problemas voltam como diagnósticos com número de linha; sem revisão independente, e nada aqui julga se um G-code é seguro de executar. |
 | Geometria e HP-GL | 🟡 | A geometria 2D (booleanas de regiões com furos, offsets, linhas grossas, simplificação, recuperação de arcos) está construída e testada com formas aleatórias de semente fixa; o leitor de HP-GL e Bungard está construído e comparado com o leitor do EH3D-COMMON nos mesmos traçados. |
-| Uso por outros programas | 🟡 | Quatro programas da suite dependem dos leitores (EH3D-CAM-DEBUGGER, EH3D-STENCILCAM, EH3D-GERBERVIEWER, EH3D-ISOCAM); nenhum foi executado numa máquina. |
+| Uso por outros programas | 🟡 | Nove programas da suite dependem dos leitores (EH3D-AUTOLEVEL, EH3D-CAM-DEBUGGER, EH3D-GERBERVIEWER, EH3D-ISOCAM, EH3D-PHOENIX-CNC, EH3D-PHOENIX-LASER, EH3D-ROUTEPRO, EH3D-SERVER, EH3D-STENCILCAM). |
 | Hardware real | 🟡 | Não se aplica: leitores de ficheiros, nada aqui fala com uma máquina. |
 | Documentação | 🟡 | README em oito idiomas e `docs/READERS.md`, que diz o que cada leitor promete e o que não faz; `docs/UNIFICATION.md` é o plano para acabar com os dois pares de leitores da suite, que não foi aplicado: os dois pares ficam e dois testes diferenciais mantêm-nos de acordo. |
 
@@ -224,7 +224,7 @@ EH3D-CORE-LIBS/
 * Os leitores só foram experimentados com ficheiros de teste, não com uma coleção de ficheiros de produção reais.
 * Os ciclos fixos (`G81`..`G89`), e `G41`/`G42` sem tabela de ferramentas, são erros; as correções de comprimento de ferramenta e os ciclos de apalpação são lidos mas o seu efeito na posição não é seguido; `G92`, `G28`/`G30`, `G53` e `G54`..`G59` só são seguidos por `interpret_coordinates`; arcos só no plano XY.
 * A compensação de ferramenta (G41, G42) só é seguida por `interpret_compensated`, no plano XY, e só os movimentos vizinhos são verificados entre si; os ciclos fixos além de G81, G82 e G83 não são seguidos.
-* Quatro programas da suite usam os leitores, nenhum foi executado numa máquina, e os leitores não tiveram revisão independente.
+* Nove programas da suite usam os leitores, e os leitores não tiveram revisão independente.
 
 **A seguir**
 
@@ -240,8 +240,8 @@ O README e os textos existem em inglês, espanhol, francês, italiano, alemão, 
 
 * [EH3D-COMMON](https://github.com/JuanenRac/EH3D-COMMON): o contentor de projeto e os tipos de máquina da suite; publicado
 * [EH3D-DRILLPRO](https://github.com/JuanenRac/EH3D-DRILLPRO): o programa de furação; hoje tem o seu próprio leitor Excellon
-* [EH3D-ISOCAM](https://github.com/JuanenRac/EH3D-ISOCAM): previsto: fresagem de isolamento a partir do leitor Gerber
-* [EH3D-CAM-DEBUGGER](https://github.com/JuanenRac/EH3D-CAM-DEBUGGER): previsto: simulação do G-code que estes leitores interpretam
+* [EH3D-ISOCAM](https://github.com/JuanenRac/EH3D-ISOCAM): fresagem de isolamento a partir do leitor Gerber
+* [EH3D-CAM-DEBUGGER](https://github.com/JuanenRac/EH3D-CAM-DEBUGGER): simulação do G-code que estes leitores interpretam
 
 ## 📚 Documentação
 

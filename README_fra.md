@@ -24,7 +24,7 @@ GPL-3.0-or-later - see LICENSE
 
 ---
 
-**Vérification d'honnêteté - ce qui tourne aujourd'hui :** trois bibliothèques Rust sans dépendances qui lisent des couches Gerber (RS-274X), des fichiers de perçage Excellon et du G-code (un interpréteur modal des dialectes GRBL, Marlin et PlanetCNC). 681 tests tournent sur un ordinateur, y compris avec des entrées endommagées et hostiles. Deux autres bibliothèques écrivent des fichiers Gerber X2 et Excellon sans dates ni versions, si bien que le même contenu donne toujours les mêmes octets ; elles sont testées en écrivant puis en relisant avec les lecteurs, et aucun visualiseur ni aucune machine n'a encore ouvert leurs fichiers. Les lecteurs ne paniquent jamais et signalent ce qu'ils n'ont pas pu comprendre sous forme de diagnostics avec numéro de ligne. Ils ne dessinent rien, ne calculent aucun parcours d'outil et n'ont pas été essayés sur une collection de vrais fichiers de production ; quatre programmes de la suite les utilisent (EH3D-CAM-DEBUGGER, EH3D-STENCILCAM, EH3D-GERBERVIEWER, EH3D-ISOCAM) et rien ici n'a tourné sur une machine.
+**Vérification d'honnêteté - ce qui tourne aujourd'hui :** trois bibliothèques Rust sans dépendances qui lisent des couches Gerber (RS-274X), des fichiers de perçage Excellon et du G-code (un interpréteur modal des dialectes GRBL, Marlin et PlanetCNC). 681 tests tournent sur un ordinateur, y compris avec des entrées endommagées et hostiles. Deux autres bibliothèques écrivent des fichiers Gerber X2 et Excellon sans dates ni versions, si bien que le même contenu donne toujours les mêmes octets ; elles sont testées en écrivant puis en relisant avec les lecteurs, et aucun visualiseur ni aucune machine n'a encore ouvert leurs fichiers. Les lecteurs ne paniquent jamais et signalent ce qu'ils n'ont pas pu comprendre sous forme de diagnostics avec numéro de ligne. Ils ne dessinent rien, ne calculent aucun parcours d'outil et n'ont pas été essayés sur une collection de vrais fichiers de production ; neuf programmes de la suite les utilisent (EH3D-AUTOLEVEL, EH3D-CAM-DEBUGGER, EH3D-GERBERVIEWER, EH3D-ISOCAM, EH3D-PHOENIX-CNC, EH3D-PHOENIX-LASER, EH3D-ROUTEPRO, EH3D-SERVER, EH3D-STENCILCAM) et rien ici n'a tourné sur une machine.
 
 ---
 
@@ -56,7 +56,7 @@ Chaque ligne est une partie de ce dépôt et le feu dit où elle en est aujourd'
 | Tests | 🟡 | 681 tests réussissent (`cargo test`) : 113 pour Gerber, 78 pour Excellon, 134 pour G-code et 58 pour le crate partagé, 29 pour la géométrie raster, 73 pour les formes et la géométrie 2D, 109 pour la FAO pure, 19 pour l'écrivain Gerber et 25 pour l'écrivain Excellon, 23 pour les lecteurs de modèles 3D, 14 pour le lecteur HP-GL, 6 sur les post-processeurs, avec des entrées endommagées et hostiles et un corpus de fichiers synthétiques. |
 | Sécurité | 🟡 | Conçus pour des fichiers envoyés par d'autres personnes : rien ne panique, aucune valeur n'est devinée et les problèmes reviennent sous forme de diagnostics avec numéro de ligne ; pas de revue indépendante, et rien ici ne juge si un G-code peut être exécuté sans danger. |
 | Géométrie et HP-GL | 🟡 | La géométrie 2D (booléennes de régions à trous, décalages, traits épais, simplification, récupération d'arcs) est construite et testée avec des formes aléatoires à graine fixe ; le lecteur HP-GL et Bungard est construit et comparé au lecteur d'EH3D-COMMON sur les mêmes tracés. |
-| Utilisation par d'autres programmes | 🟡 | Quatre programmes de la suite dépendent des lecteurs (EH3D-CAM-DEBUGGER, EH3D-STENCILCAM, EH3D-GERBERVIEWER, EH3D-ISOCAM) ; aucun n'a tourné sur une machine. |
+| Utilisation par d'autres programmes | 🟡 | Neuf programmes de la suite dépendent des lecteurs (EH3D-AUTOLEVEL, EH3D-CAM-DEBUGGER, EH3D-GERBERVIEWER, EH3D-ISOCAM, EH3D-PHOENIX-CNC, EH3D-PHOENIX-LASER, EH3D-ROUTEPRO, EH3D-SERVER, EH3D-STENCILCAM). |
 | Matériel réel | 🟡 | Sans objet : des lecteurs de fichiers, rien ici ne parle à une machine. |
 | Documentation | 🟡 | README en huit langues et `docs/READERS.md`, qui dit ce que chaque lecteur promet et ce qu'il ne fait pas ; `docs/UNIFICATION.md` est le plan pour mettre fin aux deux paires de lecteurs de la suite, qui n'a pas été appliqué : les deux paires restent et deux tests différentiels les gardent d'accord. |
 
@@ -224,7 +224,7 @@ EH3D-CORE-LIBS/
 * Les lecteurs n'ont été essayés qu'avec des fichiers de test, pas avec une collection de vrais fichiers de production.
 * Les cycles fixes (`G81`..`G89`), et `G41`/`G42` sans table d'outils, sont des erreurs ; les corrections de longueur d'outil et les cycles de palpage sont lus mais leur effet sur la position n'est pas suivi ; `G92`, `G28`/`G30`, `G53` et `G54`..`G59` ne sont suivis que par `interpret_coordinates` ; arcs seulement dans le plan XY.
 * La compensation d'outil (G41, G42) n'est suivie que par `interpret_compensated`, dans le plan XY, et seuls les mouvements voisins sont vérifiés entre eux ; les cycles fixes autres que G81, G82 et G83 ne sont pas suivis.
-* Quatre programmes de la suite utilisent les lecteurs, aucun n'a tourné sur une machine, et les lecteurs n'ont pas eu de revue indépendante.
+* Neuf programmes de la suite utilisent les lecteurs, et les lecteurs n'ont pas eu de revue indépendante.
 
 **Ensuite**
 
@@ -240,8 +240,8 @@ Le README et les textes existent en anglais, espagnol, français, italien, allem
 
 * [EH3D-COMMON](https://github.com/JuanenRac/EH3D-COMMON) : le conteneur de projet et les types de machine de la suite ; publié
 * [EH3D-DRILLPRO](https://github.com/JuanenRac/EH3D-DRILLPRO) : le programme de perçage ; il a aujourd'hui son propre lecteur Excellon
-* [EH3D-ISOCAM](https://github.com/JuanenRac/EH3D-ISOCAM) : prévu : fraisage d'isolation à partir du lecteur Gerber
-* [EH3D-CAM-DEBUGGER](https://github.com/JuanenRac/EH3D-CAM-DEBUGGER) : prévu : simulation du G-code que ces lecteurs interprètent
+* [EH3D-ISOCAM](https://github.com/JuanenRac/EH3D-ISOCAM) : fraisage d'isolation à partir du lecteur Gerber
+* [EH3D-CAM-DEBUGGER](https://github.com/JuanenRac/EH3D-CAM-DEBUGGER) : simulation du G-code que ces lecteurs interprètent
 
 ## 📚 Documentation
 

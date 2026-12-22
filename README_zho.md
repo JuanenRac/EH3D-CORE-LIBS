@@ -24,7 +24,7 @@ GPL-3.0-or-later - see LICENSE
 
 ---
 
-**诚实性核对 - 今天真正能运行的内容：** 三个没有依赖的 Rust 库，读取 Gerber（RS-274X）图层、Excellon 钻孔文件和 G 代码（针对 GRBL、Marlin 和 PlanetCNC 方言的模态解释器）。681 个测试在计算机上运行，包括损坏和恶意输入。另有两个库以确定的方式写出 Gerber X2 和 Excellon 文件，不含日期和版本，相同内容总是得到相同字节；它们通过写出再用读取器读回来测试，目前还没有任何查看器或机器打开过它们的文件。读取器不会 panic，并把无法理解的内容作为带行号的诊断报告出来。它们不绘图，不计算刀路，也没有在一批真实生产文件上试过；套件中有四个程序使用它们（EH3D-CAM-DEBUGGER, EH3D-STENCILCAM, EH3D-GERBERVIEWER, EH3D-ISOCAM），这里的内容也从未在机床上运行过。
+**诚实性核对 - 今天真正能运行的内容：** 三个没有依赖的 Rust 库，读取 Gerber（RS-274X）图层、Excellon 钻孔文件和 G 代码（针对 GRBL、Marlin 和 PlanetCNC 方言的模态解释器）。681 个测试在计算机上运行，包括损坏和恶意输入。另有两个库以确定的方式写出 Gerber X2 和 Excellon 文件，不含日期和版本，相同内容总是得到相同字节；它们通过写出再用读取器读回来测试，目前还没有任何查看器或机器打开过它们的文件。读取器不会 panic，并把无法理解的内容作为带行号的诊断报告出来。它们不绘图，不计算刀路，也没有在一批真实生产文件上试过；套件中有九个程序使用它们（EH3D-AUTOLEVEL, EH3D-CAM-DEBUGGER, EH3D-GERBERVIEWER, EH3D-ISOCAM, EH3D-PHOENIX-CNC, EH3D-PHOENIX-LASER, EH3D-ROUTEPRO, EH3D-SERVER, EH3D-STENCILCAM），这里的内容也从未在机床上运行过。
 
 ---
 
@@ -56,7 +56,7 @@ GPL-3.0-or-later - see LICENSE
 | 测试 | 🟡 | 681 个测试通过（`cargo test`）：Gerber 113 个，Excellon 78 个，G 代码 134 个，共用 crate 58 个，栅格几何 29 个，形状与 2D 几何 73 个，纯 CAM 109 个，Gerber 写入器 19 个，Excellon 写入器 25 个，3D 模型读取器 23 个，HP-GL 读取器 14 个，后处理器 6 个，包含损坏和恶意输入以及合成文件语料库。 |
 | 安全 | 🟡 | 为他人发来的文件而设计：不会 panic，不猜测任何值，问题以带行号的诊断返回；没有独立审查，这里也不判断某段 G 代码能否安全运行。 |
 | 几何与 HP-GL | 🟡 | 2D 几何（带孔区域的布尔运算、偏置、粗线、简化、圆弧恢复）已构建，并用固定种子的随机形状测试；HP-GL 和 Bungard 读取器已构建，并在相同绘图上与 EH3D-COMMON 的读取器比较。 |
-| 被其他程序使用 | 🟡 | 套件中有四个程序依赖这些读取器（EH3D-CAM-DEBUGGER, EH3D-STENCILCAM, EH3D-GERBERVIEWER, EH3D-ISOCAM），都还没有在机床上运行过。 |
+| 被其他程序使用 | 🟡 | 套件中有九个程序依赖这些读取器（EH3D-AUTOLEVEL, EH3D-CAM-DEBUGGER, EH3D-GERBERVIEWER, EH3D-ISOCAM, EH3D-PHOENIX-CNC, EH3D-PHOENIX-LASER, EH3D-ROUTEPRO, EH3D-SERVER, EH3D-STENCILCAM）。 |
 | 真实硬件 | 🟡 | 不适用：文件读取库，不与机床通信。 |
 | 文档 | 🟡 | 八种语言的 README 和 `docs/READERS.md`，说明每个读取器承诺什么、不做什么；`docs/UNIFICATION.md` 是结束套件中两套读取器的计划，但未实施：两套都保留，并用两个差异测试保持一致。 |
 
@@ -224,7 +224,7 @@ EH3D-CORE-LIBS/
 * 读取器只用测试文件试过，没有用一批真实生产文件试过。
 * 固定循环（`G81`..`G89`）以及没有刀具表的 `G41`/`G42` 是错误；刀具长度补偿和探测循环会被读取，但不跟踪它们对位置的影响；`G92`、`G28`/`G30`、`G53` 和 `G54`..`G59` 只由 `interpret_coordinates` 跟踪；圆弧仅限 XY 平面。
 * 只有 `interpret_compensated` 执行刀具补偿（G41、G42），仅限 XY 平面，并且只检查相邻运动之间的干涉；G81、G82、G83 以外的固定循环不执行。
-* 套件中有四个程序使用这些读取器，都还没有在机床上运行过，读取器也未经独立审查。
+* 套件中有九个程序使用这些读取器，读取器也未经独立审查。
 
 **下一步**
 
@@ -240,8 +240,8 @@ README 和文本提供英语、西班牙语、法语、意大利语、德语、�
 
 * [EH3D-COMMON](https://github.com/JuanenRac/EH3D-COMMON)：套件的项目容器和机床类型；已发布
 * [EH3D-DRILLPRO](https://github.com/JuanenRac/EH3D-DRILLPRO)：钻孔程序；目前有自己的 Excellon 读取器
-* [EH3D-ISOCAM](https://github.com/JuanenRac/EH3D-ISOCAM)：计划中：基于 Gerber 读取器的隔离铣削
-* [EH3D-CAM-DEBUGGER](https://github.com/JuanenRac/EH3D-CAM-DEBUGGER)：计划中：对这些读取器所解释的 G 代码做仿真
+* [EH3D-ISOCAM](https://github.com/JuanenRac/EH3D-ISOCAM)：基于 Gerber 读取器的隔离铣削
+* [EH3D-CAM-DEBUGGER](https://github.com/JuanenRac/EH3D-CAM-DEBUGGER)：对这些读取器所解释的 G 代码做仿真
 
 ## 📚 文档
 

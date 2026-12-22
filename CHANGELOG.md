@@ -6,6 +6,8 @@ All notable changes to this project are documented here.
 
 ### Changed
 
+- The README says that nine programs of the suite depend on the readers (it said four) and no longer calls EH3D-ISOCAM and EH3D-CAM-DEBUGGER planned.
+
 - The README now starts with the name and e-mail of the author.
 
 - The third-party notices list every dependency of this version again.
