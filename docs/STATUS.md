@@ -10,7 +10,7 @@ The official state of each capability is in `REQUIREMENTS.md`. The register has 
 
 ## Open questions
 
-* Whether the programs that read plots (ROUTEPRO, BUNGARD-GUI, ISOCAM) move to the HP-GL reader of this repository, with the differential test as the safety net, or keep the one of EH3D-COMMON.
+* Whether the programs that write G-code (ISOCAM and the others) move to the post-processors of this repository; the HP-GL reader is already the one that ROUTEPRO, BUNGARD-GUI and ISOCAM use.
 * Whether the crates should use the types of EH3D-COMMON, which would tie their versions together.
 * When the two pairs of readers of the suite are unified: both pairs stay today and two differential tests keep them in agreement.
 
