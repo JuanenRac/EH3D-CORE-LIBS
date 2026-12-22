@@ -26,6 +26,13 @@ pub struct SceneOptions {
     pub arc_tolerance_mm: f64,
 }
 
+/// The most shapes (a region counts once for each of its points) a scene holds when nothing else is asked for.
+pub const DEFAULT_MAX_SHAPES: usize = 10_000_000;
+
+/// The note a scene carries when the layer needed more shapes than the limit given.
+pub const SHAPE_LIMIT_NOTE: &str =
+    "the layer has more shapes than the limit allows: the rest was not drawn";
+
 impl Default for SceneOptions {
     fn default() -> Self {
         SceneOptions {
@@ -33,6 +40,24 @@ impl Default for SceneOptions {
         }
     }
 }
+
+/// A layer that needs more shapes than the limit of the options.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ShapeLimitError {
+    pub limit: usize,
+}
+
+impl std::fmt::Display for ShapeLimitError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "the layer needs more than {} shapes (shape-limit)",
+            self.limit
+        )
+    }
+}
+
+impl std::error::Error for ShapeLimitError {}
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Bounds {
@@ -163,6 +188,11 @@ impl Scene {
     /// Whether something of the file is not in the scene (a shape, a command or a hole that was left out): the output made from a lossy scene is missing parts of the work.
     pub fn is_lossy(&self) -> bool {
         !self.notes.is_empty()
+    }
+
+    /// Whether the scene stopped at the shape limit: what follows in the file is not in it.
+    pub fn is_truncated(&self) -> bool {
+        self.notes.iter().any(|n| n == SHAPE_LIMIT_NOTE)
     }
 
     fn note(&mut self, text: &str) {
@@ -304,7 +334,15 @@ pub fn from_gerber(file: &GerberFile) -> Scene {
 
 /// Like [`from_gerber`] with the options given.
 pub fn from_gerber_with(file: &GerberFile, options: &SceneOptions) -> Scene {
+    from_gerber_limited(file, options, DEFAULT_MAX_SHAPES)
+}
+
+/// Like [`from_gerber_with`] with the most shapes the scene may hold given (a region counts once for each of its points; `usize::MAX` takes the limit away). When the layer needs more, the scene stops there and says so in its notes (`Scene::is_truncated`).
+pub fn from_gerber_limited(file: &GerberFile, options: &SceneOptions, max_shapes: usize) -> Scene {
     let k = file.units.unwrap_or(Units::Millimetres).to_mm(1.0);
+    let limit = max_shapes;
+    let mut used: usize = 0;
+    let mut counted: usize = 0;
     let mut scene = Scene::default();
     let mut aperture: Option<&Aperture> = None;
     let mut region: Option<Vec<(f64, f64)>> = None;
@@ -320,6 +358,18 @@ pub fn from_gerber_with(file: &GerberFile, options: &SceneOptions) -> Scene {
         );
     }
     for c in &file.commands {
+        // the shapes drawn so far, a region counting once for each of its points, and the region being built
+        for s in &scene.shapes[counted..] {
+            used = used.saturating_add(match s {
+                Shape::Region { pts } => pts.len().max(1),
+                _ => 1,
+            });
+        }
+        counted = scene.shapes.len();
+        if used.saturating_add(region.as_ref().map_or(0, Vec::len)) >= limit {
+            scene.note(SHAPE_LIMIT_NOTE);
+            break;
+        }
         match &c.op {
             Operation::SelectAperture(n) => aperture = file.apertures.get(n),
             Operation::Polarity(Polarity::Clear) => scene.note("clear polarity is drawn as dark"),
@@ -481,7 +531,26 @@ pub fn from_gerber_with(file: &GerberFile, options: &SceneOptions) -> Scene {
             | Operation::LoadScale(_) => {}
         }
     }
+    // the last command may have gone over the limit (an arc or a macro adds many shapes at once)
+    if scene.shapes.len() > limit {
+        scene.shapes.truncate(limit);
+        scene.note(SHAPE_LIMIT_NOTE);
+    }
     scene
+}
+
+/// Like [`from_gerber_limited`], but a layer that needs more shapes than `max_shapes` is an error instead of a scene that stops short.
+pub fn try_from_gerber_with(
+    file: &GerberFile,
+    options: &SceneOptions,
+    max_shapes: usize,
+) -> Result<Scene, ShapeLimitError> {
+    let scene = from_gerber_limited(file, options, max_shapes);
+    if scene.is_truncated() {
+        Err(ShapeLimitError { limit: max_shapes })
+    } else {
+        Ok(scene)
+    }
 }
 
 /// The holes of a drill file as discs of the diameter of their tool (and slots as tracks).

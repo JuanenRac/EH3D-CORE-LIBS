@@ -4,8 +4,8 @@
 // GPL-3.0-or-later - see LICENSE
 // =============================================================================
 use eh3d_geometry::scene::{
-    arc_points, from_excellon, from_gerber, from_gerber_with, swept_rectangle, Bounds, Scene,
-    SceneOptions, Shape,
+    arc_points, from_excellon, from_gerber, from_gerber_limited, from_gerber_with, swept_rectangle,
+    try_from_gerber_with, Bounds, Scene, SceneOptions, Shape, DEFAULT_MAX_SHAPES,
 };
 use eh3d_parser_gerber::QuadrantMode;
 
@@ -433,4 +433,69 @@ fn the_parameters_of_the_whole_image_are_noted_as_not_applied() {
             scene.notes
         );
     }
+}
+
+/// Many full circles with a round pen: each one is thousands of strokes.
+fn many_circles(count: usize, radius_mm: f64) -> String {
+    let r = (radius_mm * 10_000.0) as i64;
+    let mut text = String::from("%FSLAX24Y24*%\n%MOMM*%\n%ADD10C,0.1*%\nD10*\nG75*\nG03*\n");
+    for _ in 0..count {
+        text.push_str(&format!("X{r}Y0D02*\nX{r}Y0I-{r}J0D01*\n"));
+    }
+    text.push_str("M02*\n");
+    text
+}
+
+#[test]
+fn a_hostile_layer_stops_at_the_shape_limit_and_says_so() {
+    // 200 circles of 25 mm would be about 200 x 5,000 strokes; the limit is 20,000 shapes
+    let file = eh3d_parser_gerber::parse(&many_circles(200, 25.0));
+    let scene = from_gerber_limited(&file, &SceneOptions::default(), 20_000);
+    assert!(
+        scene.shapes.len() <= 20_000,
+        "{} shapes",
+        scene.shapes.len()
+    );
+    assert!(scene.is_truncated());
+    assert!(scene.is_lossy());
+}
+
+#[test]
+fn the_checked_reading_gives_an_error_that_names_the_limit() {
+    let file = eh3d_parser_gerber::parse(&many_circles(50, 25.0));
+    let err = try_from_gerber_with(&file, &SceneOptions::default(), 1_000).unwrap_err();
+    assert_eq!(err.limit, 1_000);
+    assert!(err.to_string().contains("1000"), "{err}");
+}
+
+#[test]
+fn a_region_made_of_huge_arcs_counts_its_points() {
+    let r = (25.0f64 * 10_000.0) as i64;
+    let mut text = String::from("%FSLAX24Y24*%\n%MOMM*%\nG75*\nG36*\n");
+    text.push_str(&format!("X{r}Y0D02*\nG03*\n"));
+    for _ in 0..200 {
+        text.push_str(&format!("X{r}Y0I-{r}J0D01*\n"));
+    }
+    text.push_str("G37*\nM02*\n");
+    let file = eh3d_parser_gerber::parse(&text);
+    let scene = from_gerber_limited(&file, &SceneOptions::default(), 10_000);
+    assert!(scene.is_truncated());
+    let points: usize = scene
+        .shapes
+        .iter()
+        .map(|s| match s {
+            Shape::Region { pts } => pts.len(),
+            _ => 1,
+        })
+        .sum();
+    assert!(points <= 10_000 + 20_000, "{points} points");
+}
+
+#[test]
+fn a_normal_layer_is_not_cut_by_the_default_limit() {
+    let file = eh3d_parser_gerber::parse(COPPER);
+    let scene = from_gerber(&file);
+    assert!(!scene.is_truncated());
+    assert!(try_from_gerber_with(&file, &SceneOptions::default(), DEFAULT_MAX_SHAPES).is_ok());
+    assert!(DEFAULT_MAX_SHAPES >= 1_000_000);
 }

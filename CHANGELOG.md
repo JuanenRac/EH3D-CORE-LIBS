@@ -6,6 +6,7 @@ All notable changes to this project are documented here.
 
 ### Changed
 
+- **A Gerber layer cannot make the scene grow without limit (`eh3d-geometry`):** a few kilobytes of arcs (each one up to 20,000 strokes with a round pen) or of macro flashes could ask for tens of gigabytes. `from_gerber_with` now stops at 10,000,000 shapes (a region counts once for each of its points), keeps what it drew and says so in the notes of the scene (`Scene::is_truncated`, `SHAPE_LIMIT_NOTE`); `from_gerber_limited` takes the limit as an argument (`usize::MAX` takes it away) and `try_from_gerber_with` turns a layer over the limit into a `ShapeLimitError`. Four new tests with hostile layers.
 - The README says that nine programs of the suite depend on the readers (it said four) and no longer calls EH3D-ISOCAM and EH3D-CAM-DEBUGGER planned.
 
 - The README now starts with the name and e-mail of the author.
