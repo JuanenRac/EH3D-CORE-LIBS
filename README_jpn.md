@@ -24,7 +24,7 @@ GPL-3.0-or-later - see LICENSE
 
 ---
 
-**正直さの確認 - 今日実際に動くもの：** 依存関係のない 3 つの Rust ライブラリで、Gerber（RS-274X）レイヤー、Excellon ドリル ファイル、G コード（GRBL・Marlin・PlanetCNC 方言のモーダル インタープリター）を読みます。壊れた入力や悪意ある入力を含む 681 件のテストがコンピューター上で動きます。さらに 2 つのライブラリが Gerber X2 と Excellon ファイルを日付やバージョンなしで書き出すため、同じ内容は常に同じバイト列になります。読み取りで書き戻して試しており、ビューアーや機械でそれらのファイルを開いたことはまだありません。リーダーはパニックせず、理解できなかった内容を行番号付きの診断として報告します。描画も工具経路の計算もせず、実際の製造ファイルの集まりでは試していません。スイートの 4 つのプログラム（EH3D-CAM-DEBUGGER, EH3D-STENCILCAM, EH3D-GERBERVIEWER, EH3D-ISOCAM）が使っていますが、機械で動かしたことはありません。
+**正直さの確認 - 今日実際に動くもの：** 依存関係のない 3 つの Rust ライブラリで、Gerber（RS-274X）レイヤー、Excellon ドリル ファイル、G コード（GRBL・Marlin・PlanetCNC 方言のモーダル インタープリター）を読みます。壊れた入力や悪意ある入力を含む 681 件のテストがコンピューター上で動きます。さらに 2 つのライブラリが Gerber X2 と Excellon ファイルを日付やバージョンなしで書き出すため、同じ内容は常に同じバイト列になります。読み取りで書き戻して試しており、ビューアーや機械でそれらのファイルを開いたことはまだありません。リーダーはパニックせず、理解できなかった内容を行番号付きの診断として報告します。描画も工具経路の計算もせず、実際の製造ファイルの集まりでは試していません。スイートの 9 つのプログラム（EH3D-AUTOLEVEL, EH3D-CAM-DEBUGGER, EH3D-GERBERVIEWER, EH3D-ISOCAM, EH3D-PHOENIX-CNC, EH3D-PHOENIX-LASER, EH3D-ROUTEPRO, EH3D-SERVER, EH3D-STENCILCAM）が使っていますが、ここにあるものは機械で動かしたことはありません。
 
 ---
 
@@ -56,7 +56,7 @@ GPL-3.0-or-later - see LICENSE
 | テスト | 🟡 | 681 件のテストが通ります（`cargo test`）：Gerber 113 件、Excellon 78 件、G コード 134 件、共有クレート 58 件、ラスター幾何 29 件、形状と 2D 幾何 73 件、純粋な CAM 109 件、Gerber ライター 19 件、Excellon ライター 25 件、3D モデルリーダー 23 件、HP-GL リーダー 14 件、ポストプロセッサ 6 件。壊れた入力や悪意ある入力と、合成ファイルのコーパスを含みます。 |
 | セキュリティ | 🟡 | 他人から送られるファイルを前提に作られています。パニックせず、値を推測せず、問題は行番号付きの診断として返ります。独立したレビューはなく、G コードが安全に実行できるかの判断はここではしません。 |
 | ジオメトリと HP-GL | 🟡 | 2D ジオメトリ（穴のあるリージョンのブーリアン、オフセット、太線、単純化、円弧の復元）は作成済みで、固定シードの乱数図形でテストしています。HP-GL・Bungard リーダーは作成済みで、同じプロットで EH3D-COMMON のリーダーと比較しています。 |
-| 他のプログラムでの利用 | 🟡 | スイートの 4 つのプログラム（EH3D-CAM-DEBUGGER, EH3D-STENCILCAM, EH3D-GERBERVIEWER, EH3D-ISOCAM）がリーダーに依存しています。いずれも機械で動かしたことはありません。 |
+| 他のプログラムでの利用 | 🟡 | スイートの 9 つのプログラム（EH3D-AUTOLEVEL, EH3D-CAM-DEBUGGER, EH3D-GERBERVIEWER, EH3D-ISOCAM, EH3D-PHOENIX-CNC, EH3D-PHOENIX-LASER, EH3D-ROUTEPRO, EH3D-SERVER, EH3D-STENCILCAM）がリーダーに依存しています。 |
 | 実機 | 🟡 | 該当なし：ファイル リーダーで、機械とは通信しません。 |
 | ドキュメント | 🟡 | 8 言語の README と、各リーダーが約束することとしないことを記した `docs/READERS.md`。`docs/UNIFICATION.md` はスイートの 2 組のリーダーを一つにする計画ですが、実施しませんでした。両方を残し、2 つの差分テストで一致を保ちます。 |
 
@@ -224,7 +224,7 @@ EH3D-CORE-LIBS/
 * リーダーはテスト ファイルでしか試しておらず、実際の製造ファイルの集まりでは試していません。
 * 固定サイクル（`G81`..`G89`）と、工具テーブルのない `G41`/`G42` はエラーです。工具長補正とプローブ サイクルは読みますが、位置への影響は追跡しません。`G92`、`G28`/`G30`、`G53`、`G54`..`G59` は `interpret_coordinates` だけが追跡します。円弧は XY 平面のみです。
 * 工具径補正（G41、G42）を実行するのは `interpret_compensated` だけで、XY 平面に限り、隣り合う動作どうしのみを検査します。G81・G82・G83 以外の固定サイクルは実行しません。
-* スイートの 4 つのプログラムがリーダーを使っていますが、いずれも機械で動かしたことはなく、リーダーは独立したレビューを受けていません。
+* スイートの 9 つのプログラムがリーダーを使っていますが、リーダーは独立したレビューを受けていません。
 
 **次のステップ**
 
@@ -240,8 +240,8 @@ README とテキストは、英語、スペイン語、フランス語、イタ�
 
 * [EH3D-COMMON](https://github.com/JuanenRac/EH3D-COMMON)：スイートのプロジェクト コンテナと機械の型。公開済み
 * [EH3D-DRILLPRO](https://github.com/JuanenRac/EH3D-DRILLPRO)：ドリル プログラム。現在は独自の Excellon リーダーを持っています
-* [EH3D-ISOCAM](https://github.com/JuanenRac/EH3D-ISOCAM)：計画中：Gerber リーダーを使ったアイソレーション切削
-* [EH3D-CAM-DEBUGGER](https://github.com/JuanenRac/EH3D-CAM-DEBUGGER)：計画中：このリーダーが解釈する G コードのシミュレーション
+* [EH3D-ISOCAM](https://github.com/JuanenRac/EH3D-ISOCAM)：Gerber リーダーを使ったアイソレーション切削
+* [EH3D-CAM-DEBUGGER](https://github.com/JuanenRac/EH3D-CAM-DEBUGGER)：このリーダーが解釈する G コードのシミュレーション
 
 ## 📚 ドキュメント
 
