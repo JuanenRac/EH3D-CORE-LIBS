@@ -145,6 +145,18 @@ fn every_notice_has_its_eight_headlines() {
 }
 
 #[test]
+fn a_command_of_a_million_bad_fields_keeps_short_diagnostics() {
+    let started = std::time::Instant::now();
+    let text = format!("PU{};PU0,0;", "x,".repeat(500_000));
+    let plot = parse(&text);
+    assert!(started.elapsed().as_secs() < 20);
+    let bytes: usize = plot.diagnostics.iter().map(|d| d.message.len()).sum();
+    assert!(plot.diagnostics.len() <= 4097, "{}", plot.diagnostics.len());
+    assert!(bytes < 1_000_000, "{bytes}");
+    assert!(plot.diagnostics.iter().all(|d| d.message.len() < 200));
+}
+
+#[test]
 fn a_plot_with_too_many_points_stops_at_the_limit() {
     let limits = ParseLimits {
         max_points: 10,

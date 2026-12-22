@@ -79,6 +79,8 @@ pub struct StepLimits {
     pub max_faces: usize,
     /// The most triangles of all its solids.
     pub max_triangles: usize,
+    /// The most corners one face may have (the corners of the loops of its bounds together).
+    pub max_face_corners: usize,
     /// The longest the reading of the entities may take, in milliseconds.
     pub max_ms: u64,
     /// The straight pieces that stand for a whole turn of a circle.
@@ -496,6 +498,10 @@ struct Reader<'a> {
     /// The corners that the edges may still give: a file cannot ask for more than its triangles
     /// could use, however often it names an edge.
     corners_left: Cell<usize>,
+    /// The most corners of one loop, and the time the whole reading may take.
+    max_face_corners: usize,
+    started: std::time::Instant,
+    max_ms: u64,
     /// The whole ball or torus that the last face read was, for the exact values of a solid that
     /// is nothing else.
     round: RefCell<Option<Round>>,
@@ -702,10 +708,16 @@ impl Reader<'_> {
     fn loop_points(&self, id: usize) -> Result<Vec<P3>, String> {
         let e = self.entity(id)?;
         match e.name.as_str() {
-            "POLY_LOOP" => Self::references(&e.args, 1, id, "POLY_LOOP")?
-                .into_iter()
-                .map(|p| self.point_nm(p))
-                .collect(),
+            "POLY_LOOP" => {
+                let points = Self::references(&e.args, 1, id, "POLY_LOOP")?;
+                if points.len() > self.max_face_corners {
+                    return Err(format!(
+                        "#{id}: the loop has more than the {} corners of a face that the settings allow",
+                        self.max_face_corners
+                    ));
+                }
+                points.into_iter().map(|p| self.point_nm(p)).collect()
+            }
             "EDGE_LOOP" => {
                 let oriented = Self::references(&e.args, 1, id, "EDGE_LOOP")?;
                 let mut corners: Vec<P3> = Vec::new();
@@ -733,6 +745,18 @@ impl Reader<'_> {
                     )?;
                     self.corners_left.set(left);
                     corners.append(&mut along);
+                    if corners.len() > self.max_face_corners {
+                        return Err(format!(
+                            "#{id}: the loop has more than the {} corners of a face that the settings allow",
+                            self.max_face_corners
+                        ));
+                    }
+                    if self.started.elapsed().as_millis() > u128::from(self.max_ms) {
+                        return Err(format!(
+                            "the reading took longer than the {} ms that the settings allow (max_ms)",
+                            self.max_ms
+                        ));
+                    }
                     last_end = Some(end);
                 }
                 if corners.first().copied() != last_end {
@@ -887,6 +911,12 @@ fn add_face(
     side: Side,
 ) -> Result<(), String> {
     *faces_seen += 1;
+    if r.started.elapsed().as_millis() > u128::from(r.max_ms) {
+        return Err(format!(
+            "the reading took longer than the {} ms that the settings allow (max_ms)",
+            r.max_ms
+        ));
+    }
     if *faces_seen > limits.max_faces {
         return Err(format!(
             "the file has more than the {} faces that the settings allow",
@@ -1463,6 +1493,9 @@ fn read_all(text: &str, limits: &StepLimits) -> Result<(Vec<Solid>, StepNotes), 
         segments: limits.segments_per_turn,
         spline: limits.spline,
         corners_left: Cell::new(limits.max_triangles.saturating_mul(6).saturating_add(64)),
+        max_face_corners: limits.max_face_corners,
+        started: std::time::Instant::now(),
+        max_ms: limits.max_ms,
         round: RefCell::new(None),
         swept: Cell::new(false),
     };

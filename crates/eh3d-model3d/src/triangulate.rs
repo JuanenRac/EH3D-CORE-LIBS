@@ -67,6 +67,8 @@ fn in_triangle(a: (f64, f64), b: (f64, f64), c: (f64, f64), p: (f64, f64)) -> bo
 
 struct Ring {
     nodes: Vec<Node>,
+    /// The steps of the containment test done so far: a region of many corners must not take for ever.
+    work: std::cell::Cell<u64>,
 }
 
 impl Ring {
@@ -210,6 +212,7 @@ impl Ring {
         }
         let mut p = self.next(ni);
         while p != pi {
+            self.work.set(self.work.get().saturating_add(1));
             let q = at(&self.nodes[p]);
             let on_corner = same_place(q, a) || same_place(q, b) || same_place(q, c);
             if !on_corner && in_triangle(a, b, c, q) {
@@ -233,7 +236,14 @@ pub fn triangulate(outer: &[Pt], holes: &[Vec<Pt>]) -> Option<Vec<[u32; 3]>> {
     }
     let mut ring = Ring {
         nodes: Vec::with_capacity(outer.len() + holes.iter().map(Vec::len).sum::<usize>() + 8),
+        work: std::cell::Cell::new(0),
     };
+    // a region may take 32 steps of the test for the square of its corners, and never more than 500 million
+    let total = (outer.len() + holes.iter().map(Vec::len).sum::<usize>()) as u64;
+    let budget = total
+        .saturating_mul(total)
+        .saturating_mul(32)
+        .clamp(1_000_000, 500_000_000);
     let start = ring.add(outer, true);
     let mut queue: Vec<(f64, f64, usize)> = Vec::new();
     for hole in holes {
@@ -258,6 +268,9 @@ pub fn triangulate(outer: &[Pt], holes: &[Vec<Pt>]) -> Option<Vec<[u32; 3]>> {
     let mut stop = start;
     let mut strict = true;
     while remaining > 3 {
+        if ring.work.get() > budget {
+            return None;
+        }
         if ring.is_ear(ear, strict) {
             let (p, n) = (ring.prev(ear), ring.next(ear));
             out.push([ring.nodes[p].id, ring.nodes[ear].id, ring.nodes[n].id]);

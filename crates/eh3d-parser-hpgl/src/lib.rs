@@ -199,10 +199,23 @@ fn changes_geometry(op: &str, args: &str) -> bool {
     UNFOLLOWED.contains(&op)
 }
 
+/// The most fields of one command that are read; a command with more is cut there and told once.
+pub const MAX_FIELDS: usize = 4096;
+
+/// The first characters of a text, for a message: a diagnostic never carries a whole command of a hostile file.
+fn short(text: &str) -> &str {
+    const SHORT: usize = 24;
+    match text.char_indices().nth(SHORT) {
+        Some((end, _)) => text.get(..end).unwrap_or(""),
+        None => text,
+    }
+}
+
 /// The fields of an argument list, cut at a comma or a blank, each as a number or as the text that is not one.
 fn fields(args: &str) -> Vec<Result<f64, &str>> {
     args.split(|c: char| c == ',' || c.is_whitespace())
         .filter(|s| !s.is_empty())
+        .take(MAX_FIELDS + 1)
         .map(|s| match s.parse::<f64>() {
             Ok(v) if v.is_finite() => Ok(v),
             _ => Err(s),
@@ -370,18 +383,40 @@ fn run_command(r: &mut Reader, command: &str, line: usize, default_chord: f64) {
     }
     let (op, args) = command.split_at(2);
     let op = op.to_ascii_uppercase();
-    let all = fields(args);
+    let mut all = fields(args);
+    // a command with a million fields is cut where the reader stops following it, and it says so once
+    let too_many = all.len() > MAX_FIELDS;
+    all.truncate(MAX_FIELDS);
     let numeric = NUMERIC.contains(&op.as_str());
     // a command with a problem of its own is not told again for its odd coordinate
     let mut flagged = false;
     if numeric {
-        for bad in all.iter().filter_map(|f| f.as_ref().err()) {
+        if too_many {
             flagged = true;
             r.note(
                 line,
                 Severity::Warning,
                 eh3d_parser_common::codes::HPGL_NUMBER_INVALID,
-                format!("'{bad}' in {command} is not a number and was left out"),
+                format!(
+                    "{op} has more than {MAX_FIELDS} fields: the rest of the command was left out"
+                ),
+            );
+        }
+        for bad in all.iter().filter_map(|f| f.as_ref().err()) {
+            flagged = true;
+            // once the diagnostics are full nothing more is built or kept
+            if r.plot.diagnostics.len() > r.limits.max_diagnostics {
+                break;
+            }
+            r.note(
+                line,
+                Severity::Warning,
+                eh3d_parser_common::codes::HPGL_NUMBER_INVALID,
+                format!(
+                    "'{}' in {} is not a number and was left out",
+                    short(bad),
+                    short(command)
+                ),
             );
         }
     }
@@ -413,7 +448,10 @@ fn run_command(r: &mut Reader, command: &str, line: usize, default_chord: f64) {
                 line,
                 Severity::Error,
                 eh3d_parser_common::codes::HPGL_SCALING_MISREAD,
-                format!("{command} is not applied as it is written: the coordinates are read as plotter units"),
+                format!(
+                    "{} is not applied as it is written: the coordinates are read as plotter units",
+                    short(command)
+                ),
             );
             r.told_scaling = true;
         }
@@ -424,7 +462,7 @@ fn run_command(r: &mut Reader, command: &str, line: usize, default_chord: f64) {
             line,
             Severity::Error,
             eh3d_parser_common::codes::HPGL_SCALING_MISREAD,
-            format!("{command} draws in user units (SC) with no IP to lay them on: the coordinates are read as plotter units"),
+            format!("{} draws in user units (SC) with no IP to lay them on: the coordinates are read as plotter units", short(command)),
         );
         r.told_scaling = true;
     }
@@ -433,7 +471,10 @@ fn run_command(r: &mut Reader, command: &str, line: usize, default_chord: f64) {
             line,
             Severity::Warning,
             eh3d_parser_common::codes::HPGL_COORDINATES_ODD,
-            format!("{command} has a coordinate without its pair: the last one was left out"),
+            format!(
+                "{} has a coordinate without its pair: the last one was left out",
+                short(command)
+            ),
         );
     }
     let map = r.map();

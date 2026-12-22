@@ -183,6 +183,45 @@ fn the_readers_survive_damage_and_huge_numbers() {
 }
 
 #[test]
+fn a_face_with_more_corners_than_the_limit_is_refused_at_once() {
+    let corners = 5_000;
+    let mut text = String::from("ISO-10303-21;\nHEADER;\nFILE_DESCRIPTION((''),'2;1');\nFILE_NAME('a.stp','',(''),(''),'','','');\nFILE_SCHEMA(('AUTOMOTIVE_DESIGN'));\nENDSEC;\nDATA;\n");
+    let mut refs = Vec::new();
+    for i in 0..corners {
+        let a = i as f64 * std::f64::consts::TAU / corners as f64;
+        text.push_str(&format!(
+            "#{}=CARTESIAN_POINT('',({:.6},{:.6},0.));\n",
+            i + 1,
+            100.0 * a.cos(),
+            100.0 * a.sin()
+        ));
+        refs.push(format!("#{}", i + 1));
+    }
+    let n = corners + 1;
+    text.push_str(&format!(
+        "#{n}=POLY_LOOP('',({}));\n#{}=FACE_OUTER_BOUND('',#{n},.T.);\n#{}=FACE('',(#{}));\n#{}=CLOSED_SHELL('',(#{}));\n#{}=FACETED_BREP('a',#{});\n",
+        refs.join(","),
+        n + 1,
+        n + 2,
+        n + 1,
+        n + 3,
+        n + 2,
+        n + 4,
+        n + 3
+    ));
+    text.push_str("ENDSEC;\nEND-ISO-10303-21;\n");
+    let limits = Limits::default();
+    assert!(limits.max_face_corners < corners);
+    let start = Instant::now();
+    let got = read_step(&text, &limits);
+    assert!(start.elapsed() < LIMIT);
+    assert!(
+        got.as_ref().is_err_and(|e| e.kind == ErrorKind::Limit),
+        "{got:?}"
+    );
+}
+
+#[test]
 fn a_file_near_the_default_limits_is_read_inside_the_time_limit() {
     let limits = Limits::default();
     let budget = Duration::from_millis(limits.max_ms * 3);

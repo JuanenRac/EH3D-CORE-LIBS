@@ -141,6 +141,23 @@ fn long_file(n: usize) -> String {
 }
 
 #[test]
+fn many_repeats_of_a_hundred_thousand_holes_stop_at_the_total_of_the_repeats() {
+    let mut text = String::from("M48\nMETRIC,TZ\nT1C0.8\n%\nT1\nX1Y1\n");
+    for _ in 0..2000 {
+        text.push_str("R100000X0Y0\n");
+    }
+    text.push_str("M30\n");
+    let start = Instant::now();
+    let file = parse(&text);
+    assert!(start.elapsed() < LIMIT);
+    assert!(file.drills.len() <= eh3d_parser_excellon::MAX_REPEATED_HOLES + 1);
+    assert!(file
+        .diagnostics
+        .iter()
+        .any(|d| d.code == codes::LIMIT_EXCEEDED));
+}
+
+#[test]
 fn a_file_near_the_default_limits_is_read_inside_the_time_limit() {
     let limits = ExcellonLimits::default();
     let text = long_file(300_000);

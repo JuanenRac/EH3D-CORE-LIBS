@@ -184,6 +184,10 @@ impl Default for ExcellonLimits {
     }
 }
 
+/// The most holes all the repeats (`R<n>`) of one file may make together: a line of 11 bytes can ask for 100,000 holes, so without this total a file of a
+/// few kilobytes fills the memory (the limit-exceeded error stops the reading here).
+pub const MAX_REPEATED_HOLES: usize = 1_000_000;
+
 /// Everything read from an Excellon file.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ExcellonFile {
@@ -312,6 +316,8 @@ struct State {
     incremental: bool,
     limits: ExcellonLimits,
     items: usize,
+    /// The holes the repeats (`R<n>`) of the file have made so far.
+    repeated: usize,
     stopped: bool,
 }
 
@@ -541,6 +547,7 @@ fn parse_inner(text: &str, defaults: &ExcellonDefaults, limits: &ExcellonLimits)
         incremental: false,
         limits: limits.clone(),
         items: 0,
+        repeated: 0,
         stopped: false,
         header: false,
         tool: None,
@@ -1380,6 +1387,14 @@ fn repeat_hole(st: &mut State, count: &str, x: Option<f64>, y: Option<f64>, line
         );
         return;
     }
+    if st.repeated.saturating_add(n as usize) > MAX_REPEATED_HOLES {
+        st.limit_hit(
+            line,
+            "the repeats (R) of the file make more holes than the limit",
+        );
+        return;
+    }
+    st.repeated += n as usize;
     let Some(last) = st.file.drills.last().copied() else {
         st.diag(
             line,
