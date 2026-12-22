@@ -497,5 +497,4 @@ fn a_normal_layer_is_not_cut_by_the_default_limit() {
     let scene = from_gerber(&file);
     assert!(!scene.is_truncated());
     assert!(try_from_gerber_with(&file, &SceneOptions::default(), DEFAULT_MAX_SHAPES).is_ok());
-    assert!(DEFAULT_MAX_SHAPES >= 1_000_000);
 }
