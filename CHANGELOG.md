@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.2.1] - Small hostile files can no longer fill the memory or hang a reader
+
 ### Fixed
 
 - **A single block, line or flash of a block cannot fill the memory (`eh3d-parser-gerber`, `eh3d-parser-excellon`):** a block of letters made one word for each letter (some fifty times its size), and an extended command, a macro or an attribute made one string for each few bytes. A Gerber function block takes `MAX_BLOCK_CHARS` (65,536 bytes, comments not counted) and a drill line `MAX_LINE_CHARS` (65,536 bytes) at most; an extended command takes `MAX_EXTENDED_BLOCKS` blocks, the macros of a file `MAX_MACRO_LINES` (1,000,000) lines together and the attributes `MAX_ATTRIBUTE_VALUES` (4,000,000) values. The groups of the flashed block apertures are now limited by `ResolveLimits::max_items` too (3,736 bytes of empty blocks asked for a hundred million groups). Nine new tests with hostile files.
