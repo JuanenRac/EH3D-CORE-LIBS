@@ -498,3 +498,30 @@ fn a_normal_layer_is_not_cut_by_the_default_limit() {
     assert!(!scene.is_truncated());
     assert!(try_from_gerber_with(&file, &SceneOptions::default(), DEFAULT_MAX_SHAPES).is_ok());
 }
+
+/// A macro is evaluated once for each aperture: a long one that draws nothing, flashed many times, costs no more than one flash, and one that
+/// draws is moved to each flash.
+#[test]
+fn a_macro_flashed_many_times_is_evaluated_once() {
+    let idle = "$5=1+1*\n".repeat(4000);
+    let text = format!(
+        "%FSLAX24Y24*%\n%MOMM*%\n%AMIDLE*\n{idle}%\n%AMDOT*\n1,1,1,0.5,0*\n%\n%ADD10IDLE,1*%\n%ADD11DOT*%\nD10*\n{}D11*\nX10000Y20000D03*\nX30000Y0D03*\nM02*\n",
+        "X0Y0D03*\n".repeat(200_000)
+    );
+    let scene = eh3d_geometry::scene::from_gerber(&eh3d_parser_gerber::parse(&text));
+    assert_eq!(
+        scene.shapes,
+        vec![
+            eh3d_geometry::scene::Shape::Disc {
+                x: 1.5,
+                y: 2.0,
+                r: 0.5
+            },
+            eh3d_geometry::scene::Shape::Disc {
+                x: 3.5,
+                y: 0.0,
+                r: 0.5
+            },
+        ]
+    );
+}

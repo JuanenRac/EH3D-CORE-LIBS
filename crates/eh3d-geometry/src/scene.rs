@@ -202,6 +202,27 @@ impl Scene {
     }
 }
 
+/// A shape of a macro drawn at the origin, moved to `(x, y)`.
+fn moved(shape: &Shape, x: f64, y: f64) -> Shape {
+    let mut shape = shape.clone();
+    match &mut shape {
+        Shape::Disc { x: cx, y: cy, .. }
+        | Shape::Rect { x: cx, y: cy, .. }
+        | Shape::Obround { x: cx, y: cy, .. } => {
+            *cx += x;
+            *cy += y;
+        }
+        Shape::Stroke { x0, y0, x1, y1, .. } => {
+            *x0 += x;
+            *y0 += y;
+            *x1 += x;
+            *y1 += y;
+        }
+        Shape::Region { pts } => pts.iter_mut().for_each(|p| *p = (p.0 + x, p.1 + y)),
+    }
+    shape
+}
+
 /// The outline of a rectangle of `w` x `h` (sides parallel to the axes) dragged from `a` to `b`: the Minkowski sum of the segment and the rectangle, a convex polygon of up to six corners.
 pub fn swept_rectangle(a: (f64, f64), b: (f64, f64), w: f64, h: f64) -> Vec<(f64, f64)> {
     let (hx, hy) = (w / 2.0, h / 2.0);
@@ -345,6 +366,10 @@ pub fn from_gerber_limited(file: &GerberFile, options: &SceneOptions, max_shapes
     let mut counted: usize = 0;
     let mut scene = Scene::default();
     let mut aperture: Option<&Aperture> = None;
+    let mut selected = 0;
+    // a macro is evaluated once for each aperture, at the origin, and moved to each flash
+    let mut drawn_at_origin: std::collections::BTreeMap<u32, crate::macros::MacroShapes> =
+        Default::default();
     let mut region: Option<Vec<(f64, f64)>> = None;
     let p = |pt: &Point| (pt.x * k, pt.y * k);
     if file.image.negative {
@@ -371,7 +396,10 @@ pub fn from_gerber_limited(file: &GerberFile, options: &SceneOptions, max_shapes
             break;
         }
         match &c.op {
-            Operation::SelectAperture(n) => aperture = file.apertures.get(n),
+            Operation::SelectAperture(n) => {
+                selected = *n;
+                aperture = file.apertures.get(n);
+            }
             Operation::Polarity(Polarity::Clear) => scene.note("clear polarity is drawn as dark"),
             Operation::StepRepeat(Some(_)) => scene.note("step and repeat is not drawn"),
             Operation::RegionStart => region = Some(Vec::new()),
@@ -438,11 +466,15 @@ pub fn from_gerber_limited(file: &GerberFile, options: &SceneOptions, max_shapes
                     }
                     Some(Aperture::Macro { name, params }) => match file.macros.get(name) {
                         Some(def) => {
-                            let drawn = crate::macros::draw(def, params, (x, y), k);
+                            let drawn = drawn_at_origin
+                                .entry(selected)
+                                .or_insert_with(|| crate::macros::draw(def, params, (0.0, 0.0), k));
                             if drawn.shapes.is_empty() || !drawn.skipped.is_empty() {
                                 scene.note("a macro aperture is not drawn");
                             }
-                            scene.shapes.extend(drawn.shapes);
+                            scene
+                                .shapes
+                                .extend(drawn.shapes.iter().map(|shape| moved(shape, x, y)));
                         }
                         None => scene.note("a macro aperture is not drawn"),
                     },

@@ -57,14 +57,14 @@ The codes are the constants of `eh3d_parser_common::codes` (re-exported by the t
 | `operation-missing` | Gerber | Error | Coordinates without an operation and none to repeat. |
 | `coordinate-missing` | Gerber, Excellon | Error | An operation uses a coordinate that was never given; in Excellon, a slot (`G85`) without its end. |
 | `start-point-missing` | Gerber | Error | A draw starts before any move gave a start point. |
-| `limit-exceeded` | Gerber, Excellon | Error | A limit of the reading was reached (`ParseLimits`: commands, apertures, macros, attributes, nesting of block apertures, copies of a step and repeat); the reading stops there and returns what it has, except for a step and repeat over its copies, which is only not applied. |
+| `limit-exceeded` | Gerber, Excellon | Error | A limit of the reading was reached (`ParseLimits`: commands, apertures, macros, attributes, nesting of block apertures, copies of a step and repeat, the work of the macros of the apertures); the reading stops there and returns what it has, except for a step and repeat over its copies, which is only not applied. |
 | `block-aperture-invalid` | Gerber | Error | A block aperture (`AB`) is closed without being opened, is opened with a number below 10, or is never closed; also a draw with a block aperture. |
 | `block-aperture-cycle` | Gerber | Error | A block aperture draws itself, directly or through another, or is nested deeper than the limit; reported when the drawing is put in place (`image::resolve`) and the flash is left out. |
 | `decimal-comma` | Gerber, Excellon | Warning | A number of an aperture or a coordinate uses a comma as the decimal point (a file written by a computer set to a language that writes it so); it is read as a point. |
 | `attribute-malformed` | Gerber | Warning | An attribute (`TF`, `TA`, `TO`) has no name. |
 | `layer-transform-invalid` | Gerber | Error | The value of `LM` (not `N`, `X`, `Y` or `XY`), `LR` (not a number) or `LS` (not a number above zero) cannot be read. |
 | `image-parameter-invalid` | Gerber | Error | A deprecated parameter of the whole image (`IP`, `OF`, `SF`, `MI`, `IR`, `AS`) has a value that cannot be read. |
-| `image-too-large` | Gerber | Error | The drawing put in place has more objects than the limit (`ResolveLimits::max_items`); the rest is left out. |
+| `image-too-large` | Gerber | Error | The drawing put in place has more objects than the limit (`ResolveLimits::max_items`, a region counting once for each of its pieces) or takes more steps of repeats and blocks than `image::MAX_WALK_STEPS`; the rest is left out. |
 | `header-missing` | Excellon | Warning | The file has no `M48` header. |
 | `format-comment-invalid` | Excellon | Warning | A `FILE_FORMAT=` comment is not understood. |
 | `defaults-invalid` | Excellon | Warning | The default format given to `parse_with_format` is out of range (1 to 8 integer digits, 0 to 8 decimal digits) and was ignored. |
@@ -97,7 +97,7 @@ The codes are the constants of `eh3d_parser_common::codes` (re-exported by the t
 | `implied-rapid` | G-code | Warning | An axis word before any `G0`-`G3` was taken as a rapid. |
 | `arc-radius-unreachable` | G-code | Error | An arc with a radius that does not reach was drawn as a line. |
 | `arc-radius-mismatch` | G-code | Error | An arc given by its centre (`I`/`J`) whose radius at the start and at the end differ by more than a controller accepts (0.005 mm and 0.1 % of the radius, or 0.5 mm). |
-| `program-too-long` | G-code | Error | The program has more blocks than the reader keeps (5000000 by default); the rest were not read. |
+| `program-too-long` | G-code | Error | The program has more blocks than the reader keeps (5000000 by default); the rest were not read. Also a canned cycle that would take the moves of all the cycles past `MAX_CYCLE_MOVES` (2000000): that block moved nothing. |
 | `units-suspect` | Excellon | Warning | The file declares no units and the holes span less than 5 units: it may be in inches. |
 | `units-forced` | Excellon | Warning | The caller gave units (`parse_with_units`) and the file declares other ones: the ones given are used. |
 | `arc-centre-missing` | G-code, Gerber, Excellon | Error | An arc without centre and radius was drawn as a line (G-code), an arc of a route that has neither `A` nor `I`/`J` (Excellon) or an arc with no centre to speak of that was left out of the drawing (Gerber `image::resolve`). |

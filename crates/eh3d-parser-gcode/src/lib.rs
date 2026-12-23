@@ -608,6 +608,8 @@ struct State {
     cycle_q: Option<f64>,
     /// `G99`: the tool comes back to the retract plane and not to the height it had before the cycle.
     cycle_to_r: bool,
+    /// The moves the canned cycles have stood for so far, against [`MAX_CYCLE_MOVES`].
+    cycle_moves: usize,
     /// True for [`interpret_compensated`]: `G41`/`G42` are taken and the moves are the programmed ones, offset afterwards.
     compensate: bool,
 }
@@ -677,6 +679,10 @@ pub struct CoordinateTrace {
     /// The offsets in force at the end of the program.
     pub state: CoordinateState,
 }
+
+/// The most moves all the canned cycles of one program may stand for together. A line of a few bytes under a `G83` can stand for thousands of moves, so the
+/// limit on the blocks of a program does not bound its trace: a hole that would pass this is refused with `program-too-long` and moves nothing.
+pub const MAX_CYCLE_MOVES: usize = 2_000_000;
 
 /// How [`interpret_with`] reads the state of the spindle.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -777,6 +783,7 @@ fn initial_state(
         cycle_z: None,
         cycle_q: None,
         cycle_to_r: false,
+        cycle_moves: 0,
         compensate: false,
     }
 }
@@ -1495,6 +1502,20 @@ fn run_cycle(
     } else {
         None
     };
+    // at most four moves to reach the hole and leave it, and three for each peck (the float cast saturates)
+    let pecks = peck.map_or(1.0, |q| ((r - z) / q).ceil()) as usize;
+    let moves = pecks.saturating_mul(3).saturating_add(4);
+    if moves > MAX_CYCLE_MOVES - st.cycle_moves {
+        refuse(
+            trace,
+            codes::PROGRAM_TOO_LONG,
+            format!(
+                "the canned cycles of the program stand for more than {MAX_CYCLE_MOVES} moves: the block moved nothing"
+            ),
+        );
+        return;
+    }
+    st.cycle_moves += moves;
     st.seen_move = true;
     let start = st.position;
     let at = |letter: char, current: f64, shift: f64| match block.get(letter) {

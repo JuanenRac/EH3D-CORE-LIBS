@@ -180,3 +180,72 @@ fn a_time_that_is_spent_stops_the_reading_with_the_error_of_a_limit() {
     assert!(file.commands.len() < 400_000);
     assert_eq!(ParseLimits::default().max_ms, 10_000);
 }
+
+const HEADER: &str = "%FSLAX24Y24*%\n%MOMM*%\n%ADD10C,1*%\nD10*\n";
+
+/// A repeat that opens while another is open ends it: thousands of them neither nest (the stack) nor multiply their copies.
+#[test]
+fn repeats_that_are_never_closed_do_not_nest() {
+    let text = format!(
+        "{HEADER}{}X0Y0D03*\nM02*\n",
+        "%SRX2Y2I1J1*%\n".repeat(20_000)
+    );
+    let file = parse(&text);
+    let image = eh3d_parser_gerber::image::resolve(&file);
+    // only the last repeat holds the flash
+    assert_eq!(image.items.len(), 4);
+}
+
+/// Repeats of nothing draw nothing, so the limit on the objects never stops them: the steps do.
+#[test]
+fn repeats_of_nothing_stop_at_the_limit_of_steps() {
+    let text = format!(
+        "{HEADER}{}X0Y0D03*\nM02*\n",
+        "%SRX1000Y1000I1J1*%\n%SR*%\n".repeat(110)
+    );
+    let file = parse(&text);
+    let image = eh3d_parser_gerber::image::resolve(&file);
+    assert!(image.items.is_empty());
+    assert!(image
+        .diagnostics
+        .iter()
+        .any(|d| d.code == codes::IMAGE_TOO_LARGE));
+}
+
+/// A region counts once for each of its pieces, so repeats of a long one cannot fill the memory.
+#[test]
+fn a_repeated_region_counts_its_pieces() {
+    let outline = "X10000Y0D01*\nX0Y0D01*\n".repeat(50);
+    let text = format!("{HEADER}%SRX100Y100I1J1*%\nG36*\nX0Y0D02*\n{outline}G37*\n%SR*%\nM02*\n");
+    let file = parse(&text);
+    let image = eh3d_parser_gerber::image::resolve_with(
+        &file,
+        &eh3d_parser_gerber::image::ResolveLimits {
+            max_items: 1000,
+            ..Default::default()
+        },
+    );
+    assert_eq!(image.items.len(), 10);
+    assert!(image
+        .diagnostics
+        .iter()
+        .any(|d| d.code == codes::IMAGE_TOO_LARGE));
+}
+
+/// A macro of a hundred kilobytes named by thousands of apertures is more work than any board asks for.
+#[test]
+fn many_apertures_of_a_huge_macro_stop_the_reading() {
+    let body = "$5=1+1*\n".repeat(10_000);
+    let apertures: String = (20..3000).map(|n| format!("%ADD{n}BIG,1*%\n")).collect();
+    for text in [
+        format!("%FSLAX24Y24*%\n%MOMM*%\n%AMBIG*\n{body}%\n{apertures}M02*\n"),
+        // the macro defined after the apertures that name it counts the same
+        format!("%FSLAX24Y24*%\n%MOMM*%\n{apertures}%AMBIG*\n{body}%\nM02*\n"),
+    ] {
+        let file = parse(&text);
+        assert!(file
+            .diagnostics
+            .iter()
+            .any(|d| d.code == codes::LIMIT_EXCEEDED));
+    }
+}

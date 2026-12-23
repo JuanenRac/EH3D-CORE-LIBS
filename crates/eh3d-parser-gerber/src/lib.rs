@@ -398,6 +398,9 @@ struct State {
     /// True after a limit was reached: the reading stops.
     stopped: bool,
     deadline: eh3d_parser_common::Deadline,
+    /// How many apertures name each macro, and the work they stand for (see [`MAX_MACRO_WORK`]).
+    macro_users: std::collections::BTreeMap<String, u64>,
+    macro_work: u64,
     total_commands: usize,
     /// Coordinates are increments of the last point (`G91`, `FS... I`).
     incremental: bool,
@@ -418,6 +421,11 @@ struct BlockBuild {
     saved_last_point: Option<Point>,
     saved_in_region: bool,
 }
+
+/// The most bytes of macro bodies the apertures of one file may ask to evaluate together: every aperture made from a macro counts the size of that
+/// macro (and counts it again when the macro is defined anew). A real file is far below it; without it a file of a few hundred kilobytes made every
+/// reader of its apertures work for hours.
+pub const MAX_MACRO_WORK: u64 = 64 << 20;
 
 /// The most diagnostics kept for one file: a damaged file of millions of bad blocks does not
 /// fill the memory with messages.
@@ -453,6 +461,22 @@ impl State {
         self.file
             .diagnostics
             .push(Diagnostic::new(line, severity, code, message));
+    }
+
+    /// Counts the work of a macro defined now for the apertures that already name it.
+    fn charge_macro(&mut self, name: &str, size: u64, line: usize) -> bool {
+        let users = self.macro_users.get(name).copied().unwrap_or(0);
+        self.charge_work(size.saturating_mul(users), line)
+    }
+
+    /// Counts `work` against [`MAX_MACRO_WORK`]; false, and the reading stops, past it.
+    fn charge_work(&mut self, work: u64, line: usize) -> bool {
+        self.macro_work = self.macro_work.saturating_add(work);
+        if self.macro_work > MAX_MACRO_WORK {
+            self.limit_hit(line, "the macros of the apertures are too much work");
+            return false;
+        }
+        true
     }
 
     fn limit_hit(&mut self, line: usize, what: &str) {
@@ -559,6 +583,8 @@ pub fn parse_with_limits(text: &str, limits: &ParseLimits) -> GerberFile {
         limits: limits.clone(),
         stopped: false,
         deadline: eh3d_parser_common::Deadline::start(limits.max_ms),
+        macro_users: Default::default(),
+        macro_work: 0,
         total_commands: 0,
         incremental: false,
         blocks: Vec::new(),
@@ -691,6 +717,11 @@ pub fn parse_with_limits(text: &str, limits: &ParseLimits) -> GerberFile {
     st.file
 }
 
+/// The bytes of the body of a macro, a line counting at least one.
+fn macro_size(body: &[String]) -> u64 {
+    body.iter().map(|l| l.len() as u64 + 1).sum()
+}
+
 fn extended(st: &mut State, body: &str, line: usize) {
     let blocks: Vec<String> = body
         .split('*')
@@ -711,7 +742,7 @@ fn extended(st: &mut State, body: &str, line: usize) {
         } else if st.file.macros.len() >= st.limits.max_macros && !st.file.macros.contains_key(name)
         {
             st.limit_hit(line, "more aperture macros than the limit");
-        } else {
+        } else if st.charge_macro(name, macro_size(&body), line) {
             st.file.macros.insert(
                 name.to_owned(),
                 MacroDefinition {
@@ -1221,6 +1252,15 @@ fn aperture_definition(st: &mut State, rest: &str, line: usize) {
             return;
         }
         name if !name.is_empty() => {
+            let size = st
+                .file
+                .macros
+                .get(name)
+                .map_or(0, |def| macro_size(&def.body));
+            *st.macro_users.entry(name.to_owned()).or_insert(0) += 1;
+            if size > 0 && !st.charge_work(size, line) {
+                return;
+            }
             if !st.file.macros.contains_key(name) {
                 st.diag(
                     line,

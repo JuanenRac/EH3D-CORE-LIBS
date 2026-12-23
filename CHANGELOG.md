@@ -4,6 +4,11 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Fixed
+
+- **A file of a few kilobytes cannot make a reader work for hours or fill the memory (`eh3d-parser-gcode`, `eh3d-parser-gerber`, `eh3d-geometry`):** the canned cycles of one program stand for `MAX_CYCLE_MOVES` (2,000,000) moves at most (a hole past it is `program-too-long` and moves nothing). Putting a Gerber file in place takes `MAX_WALK_STEPS` (100,000,000) steps at most through repeats and blocks, a region counts once for each of its pieces against `max_items`, and a repeat that opens while another is open now ends it, as the format says, instead of nesting (twenty thousand of them overflowed the stack). The apertures made from macros may ask for `MAX_MACRO_WORK` (64 MiB of macro bodies) together, and a macro is worked out once for each aperture, not once for each flash. Six new tests with hostile files.
+- The README files give the size above which `parse_bytes` refuses a file as it is, 256 MiB (they said 257 MiB).
+
 ## [0.2.0] - Bounded readers for HP-GL, Excellon, Gerber and STEP
 
 ### Changed

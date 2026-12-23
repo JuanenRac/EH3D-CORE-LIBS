@@ -8,7 +8,7 @@
 
 use eh3d_parser_gcode::{
     codes, interpret, interpret_with_cycles, parse, CycleOptions, Dialect, InterpretOptions,
-    Motion, Trace,
+    Motion, Trace, MAX_CYCLE_MOVES,
 };
 
 fn run(text: &str) -> Trace {
@@ -183,4 +183,23 @@ fn a_motion_code_ends_the_cycle() {
     let p = path(&trace);
     assert_eq!(p[p.len() - 2], ('L', 9.0, 9.0, 5.0));
     assert_eq!(p[p.len() - 1], ('L', 10.0, 9.0, 5.0));
+}
+
+/// A line of three bytes under a `G83` stands for thousands of moves: the trace of all the cycles of a program is bounded.
+#[test]
+fn a_program_of_many_deep_pecks_cannot_make_an_endless_trace() {
+    let mut text = String::from("G21 G90\nF100\nG83 X0 Y0 Z-999 R1 Q1\n");
+    text.push_str(&"X1\n".repeat(2000));
+    let program = parse(&text, Dialect::Grbl);
+    let trace = interpret_with_cycles(
+        &program,
+        &InterpretOptions::default(),
+        &CycleOptions::default(),
+    );
+    assert!(trace.segments.len() <= MAX_CYCLE_MOVES);
+    assert!(trace.segments.len() > MAX_CYCLE_MOVES - 3004);
+    assert!(trace
+        .diagnostics
+        .iter()
+        .any(|d| d.code == codes::PROGRAM_TOO_LONG));
 }

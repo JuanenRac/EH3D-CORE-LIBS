@@ -275,10 +275,15 @@ pub struct Group {
     pub aperture: u32,
 }
 
+/// The most steps [`resolve_with`] takes through the commands of a file, counting every command each time a repeat or a block runs it, every copy of a
+/// repeat and the pieces of an open region a copy starts with. A few bytes of repeats or of blocks that draw blocks can ask for more steps than any
+/// machine takes while they draw nothing, so [`ResolveLimits::max_items`] does not bound them.
+pub const MAX_WALK_STEPS: u64 = 100_000_000;
+
 /// The limits of [`resolve_with`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ResolveLimits {
-    /// The most items (a repeat or a block makes many from a few commands).
+    /// The most items (a repeat or a block makes many from a few commands); a region counts once for each of its pieces.
     pub max_items: usize,
     /// The deepest nesting of block apertures.
     pub max_depth: usize,
@@ -370,13 +375,20 @@ impl Image {
             }
             None => b = Some([p.0, p.1, p.0, p.1]),
         };
+        // a macro is evaluated once for each aperture, not once for each of its flashes
+        let mut boxes: std::collections::BTreeMap<u32, Option<[f64; 4]>> = Default::default();
+        let mut box_of = |number: u32| {
+            *boxes
+                .entry(number)
+                .or_insert_with(|| aperture_bounds(file, number))
+        };
         for item in &self.items {
             match &item.shape {
                 Shape::Flash {
                     aperture,
                     transform,
                 } => {
-                    if let Some(local) = aperture_bounds(file, *aperture) {
+                    if let Some(local) = box_of(*aperture) {
                         for p in corners(local) {
                             add(transform.apply(p));
                         }
@@ -388,7 +400,7 @@ impl Image {
                     to,
                     pen,
                 } => {
-                    let pen_corners = pen_extent(file, *aperture, pen);
+                    let pen_corners = pen_extent(box_of(*aperture), pen);
                     for end in [from, to] {
                         for c in &pen_corners {
                             add((end.0 + c.0, end.1 + c.1));
@@ -403,7 +415,7 @@ impl Image {
                     clockwise,
                     pen,
                 } => {
-                    let pen_corners = pen_extent(file, *aperture, pen);
+                    let pen_corners = pen_extent(box_of(*aperture), pen);
                     for p in arc_extremes(*from, *to, *center, *clockwise) {
                         for c in &pen_corners {
                             add((p.0 + c.0, p.1 + c.1));
@@ -459,8 +471,8 @@ pub fn aperture_bounds(file: &GerberFile, number: u32) -> Option<[f64; 4]> {
     }
 }
 
-fn pen_extent(file: &GerberFile, aperture: u32, pen: &Affine) -> Vec<(f64, f64)> {
-    match aperture_bounds(file, aperture) {
+fn pen_extent(local: Option<[f64; 4]>, pen: &Affine) -> Vec<(f64, f64)> {
+    match local {
         Some(local) => corners(local)
             .iter()
             .map(|p| pen.linear().apply(*p))
@@ -539,6 +551,8 @@ pub fn resolve_with(file: &GerberFile, limits: &ResolveLimits) -> Image {
         },
         stack: Vec::new(),
         stopped: false,
+        steps: 0,
+        weight: 0,
     };
     let frame = Frame {
         base: image_transform(file),
@@ -556,6 +570,10 @@ struct Walker<'a> {
     /// The block apertures being expanded, the innermost last.
     stack: Vec<u32>,
     stopped: bool,
+    /// The steps taken, against [`MAX_WALK_STEPS`].
+    steps: u64,
+    /// The items kept, a region counting once for each of its pieces, against [`ResolveLimits::max_items`].
+    weight: usize,
 }
 
 struct Frame {
@@ -577,6 +595,8 @@ struct GState {
 struct RegionBuild {
     contours: Vec<Contour>,
     current: Option<Contour>,
+    /// The pieces of all the contours.
+    pieces: usize,
 }
 
 impl GState {
@@ -611,21 +631,15 @@ impl Walker<'_> {
     }
 
     fn emit(&mut self, line: usize, polarity: Polarity, group: Option<usize>, shape: Shape) {
-        if self.out.items.len() >= self.limits.max_items {
-            if !self.stopped {
-                self.stopped = true;
-                self.note(
-                    line,
-                    Severity::Error,
-                    codes::IMAGE_TOO_LARGE,
-                    format!(
-                        "more than {} objects: the rest of the drawing is left out",
-                        self.limits.max_items
-                    ),
-                );
-            }
+        let cost = match &shape {
+            Shape::Region { contours } => contours.iter().map(|c| c.segments.len()).sum::<usize>(),
+            _ => 1,
+        };
+        if cost.max(1) > self.limits.max_items.saturating_sub(self.weight) {
+            self.too_large(line);
             return;
         }
+        self.weight += cost.max(1);
         self.out.items.push(Item {
             polarity,
             group,
@@ -633,15 +647,51 @@ impl Walker<'_> {
         });
     }
 
+    fn too_large(&mut self, line: usize) {
+        if !self.stopped {
+            self.stopped = true;
+            self.note(
+                line,
+                Severity::Error,
+                codes::IMAGE_TOO_LARGE,
+                format!(
+                    "more than {} objects: the rest of the drawing is left out",
+                    self.limits.max_items
+                ),
+            );
+        }
+    }
+
+    /// Counts `cost` steps, and stops the drawing when there are too many of them.
+    fn step(&mut self, line: usize, cost: usize) {
+        self.steps = self.steps.saturating_add(cost as u64);
+        if self.steps > MAX_WALK_STEPS && !self.stopped {
+            self.stopped = true;
+            self.note(
+                line,
+                Severity::Error,
+                codes::IMAGE_TOO_LARGE,
+                format!(
+                    "more than {MAX_WALK_STEPS} steps of repeats and blocks: the rest of the drawing is left out"
+                ),
+            );
+        }
+    }
+
     fn run(&mut self, cmds: &[Command], frame: &Frame, st: &mut GState, offset: (f64, f64)) {
         let mut i = 0;
         while i < cmds.len() && !self.stopped {
             let cmd = &cmds[i];
+            self.step(cmd.line, 1);
+            if self.stopped {
+                break;
+            }
             let at = |p: crate::Point| frame.base.apply((p.x + offset.0, p.y + offset.1));
             match &cmd.op {
                 Operation::StepRepeat(Some(sr)) => {
                     let mut j = i + 1;
-                    while j < cmds.len() && !matches!(cmds[j].op, Operation::StepRepeat(None)) {
+                    // a repeat ends at its closing `SR` or where the next one opens: repeats do not nest
+                    while j < cmds.len() && !matches!(cmds[j].op, Operation::StepRepeat(_)) {
                         j += 1;
                     }
                     let inner = &cmds[i + 1..j];
@@ -650,6 +700,8 @@ impl Walker<'_> {
                     // along Y first and then along X: the order the specification gives
                     'repeat: for ix in 0..sr.x_repeats {
                         for iy in 0..sr.y_repeats {
+                            let carried = start.region.as_ref().map_or(0, |r| r.pieces);
+                            self.step(cmd.line, carried.saturating_add(1));
                             if self.stopped {
                                 break 'repeat;
                             }
@@ -665,7 +717,11 @@ impl Walker<'_> {
                             );
                         }
                     }
-                    i = j + 1;
+                    let closed = matches!(
+                        cmds.get(j).map(|c| &c.op),
+                        Some(Operation::StepRepeat(None))
+                    );
+                    i = if closed { j + 1 } else { j };
                     continue;
                 }
                 Operation::StepRepeat(None) => {}
@@ -678,6 +734,7 @@ impl Walker<'_> {
                     st.region = Some(RegionBuild {
                         contours: Vec::new(),
                         current: None,
+                        pieces: 0,
                     });
                 }
                 Operation::RegionEnd => {
@@ -720,6 +777,10 @@ impl Walker<'_> {
                             segments: Vec::new(),
                         });
                         c.segments.push(Segment::Line { to: at(*to) });
+                        r.pieces += 1;
+                        if r.pieces > self.limits.max_items {
+                            self.too_large(cmd.line);
+                        }
                     } else if let Some(n) = self.pen(cmd.line, st) {
                         self.emit(
                             cmd.line,
@@ -765,6 +826,10 @@ impl Walker<'_> {
                             center,
                             clockwise: cw,
                         });
+                        r.pieces += 1;
+                        if r.pieces > self.limits.max_items {
+                            self.too_large(cmd.line);
+                        }
                     } else if let Some(n) = self.pen(cmd.line, st) {
                         self.emit(
                             cmd.line,
