@@ -935,7 +935,6 @@ impl Walker<'_> {
                     self.too_large(line);
                     return;
                 }
-                let items = self.out.items.len();
                 self.out.groups.push(Group {
                     parent: frame.group,
                     polarity: st.polarity,
@@ -950,10 +949,6 @@ impl Walker<'_> {
                 // `place` already carries the position: inside the block the origin is the block's own
                 self.run(commands, &child, &mut child_state, (0.0, 0.0));
                 self.stack.pop();
-                // a flash that drew nothing, not even a group inside it, leaves no group behind
-                if self.out.items.len() == items && self.out.groups.len() == id + 1 {
-                    self.out.groups.pop();
-                }
             }
             Some(_) => self.emit(
                 line,

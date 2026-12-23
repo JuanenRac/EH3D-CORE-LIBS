@@ -309,9 +309,9 @@ fn an_attribute_of_millions_of_values_stops_the_reading() {
         .any(|d| d.message.contains("attribute values")));
 }
 
-/// Flashes of blocks that draw nothing kept a group each: a few kilobytes asked for a hundred million of them.
+/// Flashes of blocks that draw nothing kept a group each, with no limit: a few kilobytes asked for a hundred million of them.
 #[test]
-fn flashes_of_blocks_that_draw_nothing_keep_no_group() {
+fn flashes_of_blocks_that_draw_nothing_stop_at_the_limit_of_objects() {
     let mut text = format!("{HEADER}%ABD10*%\n%AB*%\n");
     for level in 11..14 {
         let flashes = "X0Y0D03*\n".repeat(100);
@@ -319,9 +319,19 @@ fn flashes_of_blocks_that_draw_nothing_keep_no_group() {
     }
     text.push_str("D13*\nX0Y0D03*\nM02*\n");
     let file = parse(&text);
-    let image = eh3d_parser_gerber::image::resolve(&file);
+    let image = eh3d_parser_gerber::image::resolve_with(
+        &file,
+        &eh3d_parser_gerber::image::ResolveLimits {
+            max_items: 1000,
+            ..Default::default()
+        },
+    );
     assert!(image.items.is_empty());
-    assert!(image.groups.is_empty(), "{} groups", image.groups.len());
+    assert!(image.groups.len() <= 1000, "{} groups", image.groups.len());
+    assert!(image
+        .diagnostics
+        .iter()
+        .any(|d| d.code == codes::IMAGE_TOO_LARGE));
 }
 
 /// The groups of the blocks that draw are limited like the objects.
