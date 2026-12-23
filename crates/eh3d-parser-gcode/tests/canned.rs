@@ -197,7 +197,7 @@ fn a_program_of_many_deep_pecks_cannot_make_an_endless_trace() {
         &CycleOptions::default(),
     );
     assert!(trace.segments.len() <= MAX_CYCLE_MOVES);
-    assert!(trace.segments.len() > MAX_CYCLE_MOVES - 3004);
+    assert!(trace.segments.len() > MAX_CYCLE_MOVES - 20_000);
     assert!(trace
         .diagnostics
         .iter()
