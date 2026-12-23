@@ -249,3 +249,99 @@ fn many_apertures_of_a_huge_macro_stop_the_reading() {
             .any(|d| d.code == codes::LIMIT_EXCEEDED));
     }
 }
+
+fn stopped_by_a_limit(text: &str) -> bool {
+    parse(text)
+        .diagnostics
+        .iter()
+        .any(|d| d.code == codes::LIMIT_EXCEEDED)
+}
+
+/// A block of nothing but letters made one word for each letter, fifty times its size in memory.
+#[test]
+fn a_block_of_letters_stops_at_its_length() {
+    let text = format!("{HEADER}{}*\nM02*\n", "N".repeat(200_000));
+    assert!(stopped_by_a_limit(&text));
+    // a long block that a damaged file could still hold, and a comment of any length, are read
+    let text = format!(
+        "{HEADER}{}*\nG04 {}*\nX0Y0D03*\nM02*\n",
+        "N1".repeat(30_000),
+        "c".repeat(200_000)
+    );
+    assert!(!stopped_by_a_limit(&text));
+}
+
+/// An extended command of a million empty words kept one string for each two bytes.
+#[test]
+fn an_extended_command_of_many_blocks_stops_the_reading() {
+    let text = format!("{HEADER}%{}%\nM02*\n", "a*".repeat(100_000));
+    assert!(stopped_by_a_limit(&text));
+}
+
+/// The longest macros of real files, one line of thousands of vertices or thousands of lines, are read.
+#[test]
+fn a_long_real_macro_is_read() {
+    let vertices = "0.123456,-0.123456,".repeat(4001);
+    let lines = "1,1,0.1,0,0*\n".repeat(4000);
+    let text = format!(
+        "{HEADER}%AMOUTLINE*\n4,1,4000,{vertices}0*%\n%AMMANY*\n{lines}%\n%ADD10OUTLINE*%\nM02*\n"
+    );
+    assert!(!stopped_by_a_limit(&text));
+}
+
+/// The lines of all the macros together have a limit, also when no aperture names them.
+#[test]
+fn many_long_macros_stop_the_reading() {
+    let body = "1*".repeat(60_000);
+    let macros: String = (0..20).map(|n| format!("%AMM{n}*{body}%\n")).collect();
+    assert!(stopped_by_a_limit(&format!("{HEADER}{macros}M02*\n")));
+}
+
+/// An attribute of millions of empty values kept one string for each.
+#[test]
+fn an_attribute_of_millions_of_values_stops_the_reading() {
+    let text = format!("{HEADER}%TF.Part{}*%\nM02*\n", ",a".repeat(4_100_000));
+    // told by its own words: a reading that only ran out of time says another thing
+    let file = parse(&text);
+    assert!(file
+        .diagnostics
+        .iter()
+        .any(|d| d.message.contains("attribute values")));
+}
+
+/// Flashes of blocks that draw nothing kept a group each: a few kilobytes asked for a hundred million of them.
+#[test]
+fn flashes_of_blocks_that_draw_nothing_keep_no_group() {
+    let mut text = format!("{HEADER}%ABD10*%\n%AB*%\n");
+    for level in 11..14 {
+        let flashes = "X0Y0D03*\n".repeat(100);
+        text.push_str(&format!("%ABD{level}*%\nD{}*\n{flashes}%AB*%\n", level - 1));
+    }
+    text.push_str("D13*\nX0Y0D03*\nM02*\n");
+    let file = parse(&text);
+    let image = eh3d_parser_gerber::image::resolve(&file);
+    assert!(image.items.is_empty());
+    assert!(image.groups.is_empty(), "{} groups", image.groups.len());
+}
+
+/// The groups of the blocks that draw are limited like the objects.
+#[test]
+fn the_groups_of_blocks_count_against_the_limit_of_objects() {
+    let text = format!(
+        "{HEADER}%ADD10C,1*%\n%ABD11*%\nD10*\nX0Y0D03*\n%AB*%\n%ABD12*%\nD11*\nX0Y0D03*\n%AB*%\n%ABD13*%\nD12*\nX0Y0D03*\n%AB*%\nD13*\n{}M02*\n",
+        "X0Y0D03*\n".repeat(10)
+    );
+    let file = parse(&text);
+    let image = eh3d_parser_gerber::image::resolve_with(
+        &file,
+        &eh3d_parser_gerber::image::ResolveLimits {
+            max_items: 10,
+            ..Default::default()
+        },
+    );
+    assert!(image.groups.len() <= 10, "{} groups", image.groups.len());
+    assert!(image
+        .diagnostics
+        .iter()
+        .any(|d| d.code == codes::IMAGE_TOO_LARGE));
+}

@@ -284,6 +284,7 @@ pub const MAX_WALK_STEPS: u64 = 100_000_000;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ResolveLimits {
     /// The most items (a repeat or a block makes many from a few commands); a region counts once for each of its pieces.
+    /// The groups of the blocks are limited to the same number.
     pub max_items: usize,
     /// The deepest nesting of block apertures.
     pub max_depth: usize,
@@ -930,6 +931,11 @@ impl Walker<'_> {
                     return;
                 }
                 let id = self.out.groups.len();
+                if id >= self.limits.max_items {
+                    self.too_large(line);
+                    return;
+                }
+                let items = self.out.items.len();
                 self.out.groups.push(Group {
                     parent: frame.group,
                     polarity: st.polarity,
@@ -944,6 +950,10 @@ impl Walker<'_> {
                 // `place` already carries the position: inside the block the origin is the block's own
                 self.run(commands, &child, &mut child_state, (0.0, 0.0));
                 self.stack.pop();
+                // a flash that drew nothing, not even a group inside it, leaves no group behind
+                if self.out.items.len() == items && self.out.groups.len() == id + 1 {
+                    self.out.groups.pop();
+                }
             }
             Some(_) => self.emit(
                 line,

@@ -57,14 +57,14 @@ The codes are the constants of `eh3d_parser_common::codes` (re-exported by the t
 | `operation-missing` | Gerber | Error | Coordinates without an operation and none to repeat. |
 | `coordinate-missing` | Gerber, Excellon | Error | An operation uses a coordinate that was never given; in Excellon, a slot (`G85`) without its end. |
 | `start-point-missing` | Gerber | Error | A draw starts before any move gave a start point. |
-| `limit-exceeded` | Gerber, Excellon | Error | A limit of the reading was reached (`ParseLimits`: commands, apertures, macros, attributes, nesting of block apertures, copies of a step and repeat, the work of the macros of the apertures); the reading stops there and returns what it has, except for a step and repeat over its copies, which is only not applied. |
+| `limit-exceeded` | Gerber, Excellon | Error | A limit of the reading was reached (`ParseLimits`: commands, apertures, macros, attributes, nesting of block apertures, copies of a step and repeat, the work of the macros of the apertures, the length of a block or of a drill line, the blocks of an extended command, the lines of all the macros, the values of all the attributes); the reading stops there and returns what it has, except for a step and repeat over its copies, which is only not applied. |
 | `block-aperture-invalid` | Gerber | Error | A block aperture (`AB`) is closed without being opened, is opened with a number below 10, or is never closed; also a draw with a block aperture. |
 | `block-aperture-cycle` | Gerber | Error | A block aperture draws itself, directly or through another, or is nested deeper than the limit; reported when the drawing is put in place (`image::resolve`) and the flash is left out. |
 | `decimal-comma` | Gerber, Excellon | Warning | A number of an aperture or a coordinate uses a comma as the decimal point (a file written by a computer set to a language that writes it so); it is read as a point. |
 | `attribute-malformed` | Gerber | Warning | An attribute (`TF`, `TA`, `TO`) has no name. |
 | `layer-transform-invalid` | Gerber | Error | The value of `LM` (not `N`, `X`, `Y` or `XY`), `LR` (not a number) or `LS` (not a number above zero) cannot be read. |
 | `image-parameter-invalid` | Gerber | Error | A deprecated parameter of the whole image (`IP`, `OF`, `SF`, `MI`, `IR`, `AS`) has a value that cannot be read. |
-| `image-too-large` | Gerber | Error | The drawing put in place has more objects than the limit (`ResolveLimits::max_items`, a region counting once for each of its pieces) or takes more steps of repeats and blocks than `image::MAX_WALK_STEPS`; the rest is left out. |
+| `image-too-large` | Gerber | Error | The drawing put in place has more objects than the limit (`ResolveLimits::max_items`, a region counting once for each of its pieces) or has more groups of flashed blocks than that same limit, or takes more steps of repeats and blocks than `image::MAX_WALK_STEPS`; the rest is left out. |
 | `header-missing` | Excellon | Warning | The file has no `M48` header. |
 | `format-comment-invalid` | Excellon | Warning | A `FILE_FORMAT=` comment is not understood. |
 | `defaults-invalid` | Excellon | Warning | The default format given to `parse_with_format` is out of range (1 to 8 integer digits, 0 to 8 decimal digits) and was ignored. |

@@ -184,6 +184,12 @@ impl Default for ExcellonLimits {
     }
 }
 
+/// The most bytes of one line: a real line is a few dozen. Without it one line of letters asked for fifty times its size in memory.
+pub const MAX_LINE_CHARS: usize = 64 * 1024;
+
+/// The most values all the attributes of one file may keep together.
+pub const MAX_ATTRIBUTE_VALUES: usize = 4_000_000;
+
 /// The most holes all the repeats (`R<n>`) of one file may make together: a line of 11 bytes can ask for 100,000 holes, so without this total a file of a
 /// few kilobytes fills the memory (the limit-exceeded error stops the reading here).
 pub const MAX_REPEATED_HOLES: usize = 1_000_000;
@@ -318,6 +324,8 @@ struct State {
     items: usize,
     /// The holes the repeats (`R<n>`) of the file have made so far.
     repeated: usize,
+    /// The values of the attributes kept (see [`MAX_ATTRIBUTE_VALUES`]).
+    attribute_values: usize,
     stopped: bool,
 }
 
@@ -548,6 +556,7 @@ fn parse_inner(text: &str, defaults: &ExcellonDefaults, limits: &ExcellonLimits)
         limits: limits.clone(),
         items: 0,
         repeated: 0,
+        attribute_values: 0,
         stopped: false,
         header: false,
         tool: None,
@@ -579,6 +588,10 @@ fn parse_inner(text: &str, defaults: &ExcellonDefaults, limits: &ExcellonLimits)
         let trimmed = raw.trim().trim_start_matches('\u{feff}');
         if trimmed.is_empty() {
             continue;
+        }
+        if trimmed.len() > MAX_LINE_CHARS {
+            st.limit_hit(line, "a line is longer than the limit");
+            break;
         }
         if let Some(comment) = trimmed.strip_prefix(';') {
             comment_line(&mut st, comment, line);
@@ -722,6 +735,14 @@ fn comment_line(st: &mut State, comment: &str, line: usize) {
             }
             let mut parts = rest.split(',');
             let name = parts.next().unwrap_or("").to_owned();
+            // counted before any of them is kept
+            let left = MAX_ATTRIBUTE_VALUES - st.attribute_values;
+            let values = parts.clone().take(left + 1).count();
+            if values > left {
+                st.limit_hit(line, "more attribute values than the limit");
+                return;
+            }
+            st.attribute_values += values;
             st.file.attributes.push(Attribute {
                 kind: kind.to_owned(),
                 name,

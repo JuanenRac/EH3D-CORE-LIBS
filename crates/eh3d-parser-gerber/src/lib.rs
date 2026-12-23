@@ -401,6 +401,10 @@ struct State {
     /// How many apertures name each macro, and the work they stand for (see [`MAX_MACRO_WORK`]).
     macro_users: std::collections::BTreeMap<String, u64>,
     macro_work: u64,
+    /// The lines of the macros kept (see [`MAX_MACRO_LINES`]).
+    macro_lines: usize,
+    /// The values of the attributes kept (see [`MAX_ATTRIBUTE_VALUES`]).
+    attribute_values: usize,
     total_commands: usize,
     /// Coordinates are increments of the last point (`G91`, `FS... I`).
     incremental: bool,
@@ -426,6 +430,18 @@ struct BlockBuild {
 /// macro (and counts it again when the macro is defined anew). A real file is far below it; without it a file of a few hundred kilobytes made every
 /// reader of its apertures work for hours.
 pub const MAX_MACRO_WORK: u64 = 64 << 20;
+
+/// The most bytes of one function block (without its spaces): a real block is a few dozen. Without it one block of letters asked for fifty times its size in memory.
+pub const MAX_BLOCK_CHARS: usize = 64 * 1024;
+
+/// The most blocks of one extended command (`%...%`): the lines of the longest real macros are a few hundred.
+pub const MAX_EXTENDED_BLOCKS: usize = 64 * 1024;
+
+/// The most lines all the aperture macros of one file may keep together.
+pub const MAX_MACRO_LINES: usize = 1_000_000;
+
+/// The most values all the attributes of one file may keep together.
+pub const MAX_ATTRIBUTE_VALUES: usize = 4_000_000;
 
 /// The most diagnostics kept for one file: a damaged file of millions of bad blocks does not
 /// fill the memory with messages.
@@ -585,6 +601,8 @@ pub fn parse_with_limits(text: &str, limits: &ParseLimits) -> GerberFile {
         deadline: eh3d_parser_common::Deadline::start(limits.max_ms),
         macro_users: Default::default(),
         macro_work: 0,
+        macro_lines: 0,
+        attribute_values: 0,
         total_commands: 0,
         incremental: false,
         blocks: Vec::new(),
@@ -655,11 +673,13 @@ pub fn parse_with_limits(text: &str, limits: &ParseLimits) -> GerberFile {
                 }
                 end += 1;
             }
+            // one character past the limit is enough to know that the block is too long
             let block: String = text
                 .get(pos..end)
                 .unwrap_or("")
                 .chars()
                 .filter(|c| !c.is_whitespace())
+                .take(MAX_BLOCK_CHARS + 1)
                 .collect();
             if end >= bytes.len() || bytes[end] == b'%' {
                 st.diag(
@@ -677,7 +697,13 @@ pub fn parse_with_limits(text: &str, limits: &ParseLimits) -> GerberFile {
                 {
                     st.note_after_end(start_line);
                 }
-                function_block(&mut st, &block, start_line);
+                // a comment is not split into words, so its length costs nothing
+                let comment = block.starts_with("G04") && !block.starts_with("G04#@!");
+                if block.len() > MAX_BLOCK_CHARS && !comment {
+                    st.limit_hit(start_line, "a block is longer than the limit");
+                } else {
+                    function_block(&mut st, &block, start_line);
+                }
             }
             pos = if end < bytes.len() && bytes[end] == b'*' {
                 end + 1
@@ -727,7 +753,12 @@ fn extended(st: &mut State, body: &str, line: usize) {
         .split('*')
         .map(|b| b.chars().filter(|c| !c.is_whitespace()).collect::<String>())
         .filter(|b| !b.is_empty())
+        .take(MAX_EXTENDED_BLOCKS + 1)
         .collect();
+    if blocks.len() > MAX_EXTENDED_BLOCKS {
+        st.limit_hit(line, "an extended command has more blocks than the limit");
+        return;
+    }
     let Some(first) = blocks.first() else { return };
     let cmd = first.as_str();
     if let Some(name) = cmd.strip_prefix("AM") {
@@ -742,7 +773,10 @@ fn extended(st: &mut State, body: &str, line: usize) {
         } else if st.file.macros.len() >= st.limits.max_macros && !st.file.macros.contains_key(name)
         {
             st.limit_hit(line, "more aperture macros than the limit");
+        } else if body.len() > MAX_MACRO_LINES - st.macro_lines {
+            st.limit_hit(line, "more lines of aperture macros than the limit");
         } else if st.charge_macro(name, macro_size(&body), line) {
+            st.macro_lines += body.len();
             st.file.macros.insert(
                 name.to_owned(),
                 MacroDefinition {
@@ -862,6 +896,16 @@ fn attribute(st: &mut State, kind: &str, rest: &str, line: usize) {
             format!("{kind} has no attribute name"),
         );
     }
+    // counted before any of them is kept
+    let values = parts
+        .clone()
+        .take(MAX_ATTRIBUTE_VALUES - st.attribute_values + 1)
+        .count();
+    if values > MAX_ATTRIBUTE_VALUES - st.attribute_values {
+        st.limit_hit(line, "more attribute values than the limit");
+        return;
+    }
+    st.attribute_values += values;
     st.file.attributes.push(Attribute {
         kind: kind.to_owned(),
         name,

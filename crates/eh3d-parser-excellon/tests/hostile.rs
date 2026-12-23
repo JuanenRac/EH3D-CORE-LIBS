@@ -192,3 +192,28 @@ fn a_time_that_is_spent_stops_the_reading_with_the_error_of_a_limit() {
     assert!(file.drills.len() < 400_000);
     assert_eq!(ExcellonLimits::default().max_ms, 10_000);
 }
+
+/// A line of nothing but letters made one word for each letter, fifty times its size in memory.
+#[test]
+fn a_line_of_letters_stops_at_its_length() {
+    let text = format!(
+        "M48\nMETRIC,TZ\nT1C0.8\n%\nT1\n{}\nM30\n",
+        "N".repeat(200_000)
+    );
+    assert!(parse(&text)
+        .diagnostics
+        .iter()
+        .any(|d| d.code == codes::LIMIT_EXCEEDED));
+}
+
+/// The values of all the attributes together have a limit: each one kept a string.
+#[test]
+fn attributes_of_millions_of_values_stop_the_reading() {
+    let line = format!("; #@! TF.Part{}\n", ",a".repeat(30_000));
+    let text = format!("M48\n{}M30\n", line.repeat(140));
+    // told by its own words: a reading that only ran out of time says another thing
+    assert!(parse(&text)
+        .diagnostics
+        .iter()
+        .any(|d| d.message.contains("attribute values")));
+}
