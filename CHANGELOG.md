@@ -4,6 +4,10 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Changed
+
+- **One word for one thing, as the glossary of translations of the suite says:** the Portuguese text of a block marked for deletion says apagar.
+
 ### Fixed
 
 - **A number format of one letter no longer stops the program (`eh3d-cam`):** `Format::parse_digits` cut a text of two bytes in the middle of its only letter (`é`) and panicked; it is now refused like any other wrong format. One new test.
