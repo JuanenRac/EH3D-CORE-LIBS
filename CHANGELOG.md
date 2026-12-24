@@ -4,6 +4,16 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Fixed
+
+- **A number format of one letter no longer stops the program (`eh3d-cam`):** `Format::parse_digits` cut a text of two bytes in the middle of its only letter (`é`) and panicked; it is now refused like any other wrong format. One new test.
+
+- **A long path of a plot is written and read back whole (`eh3d-parser-hpgl`):** `Plot::to_hpgl` wrote all the points of a path in one `PD` command, and the reader keeps 4,096 fields of one command, so a path of more than 2,048 points lost the rest when it was read again. A longer path now goes on in the next `PD`. One new test.
+
+### Added
+
+- **More readers are given damaged input with a fixed seed:** the HP-GL reader, the rules of the post-processors, the readers of limits, numbers, coordinates and bytes that the parsers share, and the options of the CAM that a person types. 4 new tests. The tests of the shared crate remove the folders they make in the temporary folder of the system even when they fail.
+
 ## [0.2.1] - Small hostile files can no longer fill the memory or hang a reader
 
 ### Fixed

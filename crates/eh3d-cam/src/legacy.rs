@@ -47,7 +47,7 @@ impl Format {
         let t = v.trim();
         let (a, b) = match t.split_once('.') {
             Some((a, b)) => (a.trim().to_string(), b.trim().to_string()),
-            None if t.len() == 2 => (t[..1].to_string(), t[1..].to_string()),
+            None if t.len() == 2 && t.is_ascii() => (t[..1].to_string(), t[1..].to_string()),
             None => {
                 return Err(format!(
                     "format '{v}': write it as 2.3 (digits before and after the point)"
