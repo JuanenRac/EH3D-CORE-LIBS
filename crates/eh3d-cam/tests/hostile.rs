@@ -6,7 +6,7 @@
 //! Hostile values of the options a person types, from a fixed seed so a failure comes back the same.
 
 use eh3d_cam::fiducial::{parse_pair, Model};
-use eh3d_cam::legacy::Zeros;
+use eh3d_cam::legacy::{Format, Zeros};
 use eh3d_cam::transform::{Axis, HolePattern};
 use eh3d_raster::units::{parse_length, Unit};
 
@@ -97,9 +97,17 @@ fn damaged_options_are_refused_or_read_and_never_panic() {
             let _ = Unit::parse(&text);
             let _ = Model::parse(&text);
             let _ = Zeros::parse(&text);
-            let _ = Zeros::parse_digits(&text);
+            let _ = Format::parse_digits(&text);
             let _ = Axis::parse_option(&text);
             let _ = HolePattern::parse(&text);
         }
     }
+}
+
+#[test]
+fn one_letter_of_two_bytes_is_not_a_number_format() {
+    for text in ["é", " ß ", "µ"] {
+        assert!(Format::parse_digits(text).is_err(), "{text}");
+    }
+    assert_eq!(Format::parse_digits("23"), Ok((2, 3)));
 }
