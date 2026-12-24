@@ -4,7 +4,7 @@
   "svg": "en",
   "tagline": {
     "en": "Two levels: the folders, and the files that carry the logic.",
-    "es": "Dos niveles: las carpetas y los ficheros que llevan la lógica.",
+    "es": "Dos niveles: las carpetas y los archivos que llevan la lógica.",
     "de": "Zwei Ebenen: die Ordner und die Dateien, die die Logik tragen.",
     "fr": "Deux niveaux : les dossiers et les fichiers qui portent la logique.",
     "it": "Due livelli: le cartelle e i file che portano la logica.",
@@ -47,7 +47,7 @@
         {
           "desc": {
             "en": "Excellon drill file reader",
-            "es": "lector de ficheros de taladrado Excellon",
+            "es": "lector de archivos de taladrado Excellon",
             "de": "Leser für Excellon-Bohrdateien",
             "fr": "lecteur de fichiers de perçage Excellon",
             "it": "lettore di file di foratura Excellon",
@@ -102,7 +102,7 @@
             "es": "geometría de una capa",
             "de": "Geometrie einer Lage",
             "fr": "géométrie d'une couche",
-            "it": "geometria di uno strato",
+            "it": "geometria di un livello",
             "ja": "レイヤーの幾何",
             "zh": "图层几何",
             "pt": "geometria de uma camada"
@@ -259,7 +259,7 @@
         {
           "desc": {
             "en": "the diagnostic codes and the rule for files without units",
-            "es": "los códigos de aviso y la regla para ficheros sin unidades",
+            "es": "los códigos de aviso y la regla para archivos sin unidades",
             "de": "die Hinweiscodes und die Regel für Dateien ohne Einheiten",
             "fr": "les codes d'avis et la règle pour les fichiers sans unités",
             "it": "i codici di avviso e la regola per i file senza unità",
@@ -352,7 +352,7 @@
           "name": "tests/",
           "desc": {
             "en": "synthetic sample files and their expected summaries",
-            "es": "ficheros de muestra sintéticos y sus resúmenes esperados",
+            "es": "archivos de muestra sintéticos y sus resúmenes esperados",
             "de": "synthetische Beispieldateien und ihre erwarteten Zusammenfassungen",
             "fr": "fichiers d'exemple synthétiques et leurs résumés attendus",
             "it": "file di esempio sintetici e i loro riepiloghi attesi",

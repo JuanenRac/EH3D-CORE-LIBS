@@ -24,11 +24,11 @@ GPL-3.0-or-later - see LICENSE
 
 ---
 
-**诚实性核对 - 今天真正能运行的内容：** 三个没有依赖的 Rust 库，读取 Gerber（RS-274X）图层、Excellon 钻孔文件和 G 代码（针对 GRBL、Marlin 和 PlanetCNC 方言的模态解释器）。693 个测试在计算机上运行，包括损坏和恶意输入。另有两个库以确定的方式写出 Gerber X2 和 Excellon 文件，不含日期和版本，相同内容总是得到相同字节；它们通过写出再用读取器读回来测试，目前还没有任何查看器或机器打开过它们的文件。读取器不会 panic，并把无法理解的内容作为带行号的诊断报告出来。它们不绘图，不计算刀路，也没有在一批真实生产文件上试过；套件中有九个程序使用它们（EH3D-AUTOLEVEL, EH3D-CAM-DEBUGGER, EH3D-GERBERVIEWER, EH3D-ISOCAM, EH3D-PHOENIX-CNC, EH3D-PHOENIX-LASER, EH3D-ROUTEPRO, EH3D-SERVER, EH3D-STENCILCAM），这里的内容也从未在机床上运行过。
+**诚实性核对 - 今天真正能运行的内容：** 三个没有依赖的 Rust 库，读取 Gerber（RS-274X）图层、Excellon 钻孔文件和 G 代码（针对 GRBL、Marlin 和 PlanetCNC 方言的模态解释器）。693 个测试在计算机上运行，包括损坏和恶意输入。另有两个库以确定的方式写出 Gerber X2 和 Excellon 文件，不含日期和版本，相同内容总是得到相同字节；它们通过写出再用读取器读回来测试，目前还没有任何查看器或机器打开过它们的文件。读取器不会 panic，并把无法理解的内容作为带行号的诊断报告出来。它们不绘图，不计算刀路，也没有在一批真实生产文件上试过；套件中有九个程序使用它们（EH3D-AUTOLEVEL, EH3D-CAM-DEBUGGER, EH3D-GERBERVIEWER, EH3D-ISOCAM, EH3D-PHOENIX-CNC, EH3D-PHOENIX-LASER, EH3D-ROUTEPRO, EH3D-SERVER, EH3D-STENCILCAM），这里的内容也从未在机器上运行过。
 
 ---
 
-> **安全（safety）与信息安全现状：** 这些库不是安全系统（safety）。它们读取他人可能发来的文件，并用损坏和恶意的输入做过测试，但读取成功的程序**不等于**经过验证的程序：这里不会判断某段 G 代码能否安全地在机床上运行，也从未用它们控制过任何机床。
+> **安全（safety）与信息安全现状：** 这些库不是安全系统（safety）。它们读取他人可能发来的文件，并用损坏和恶意的输入做过测试，但读取成功的程序**不等于**经过验证的程序：这里不会判断某段 G 代码能否安全地在机器上运行，也从未用它们控制过任何机器。
 
 ## 📋 速览
 
@@ -38,7 +38,7 @@ GPL-3.0-or-later - see LICENSE
 | 成熟度 | 可用 |
 | 测试 | 693 |
 | 技术栈 | Rust |
-| 真实硬件 | 不适用：文件读取库，不与机床通信 |
+| 真实硬件 | 不适用：文件读取库，不与机器通信 |
 
 **跳转到：** [概述](#-概述) · [架构](#-架构) · [快速开始](#-快速开始) · [测试](#-测试) · [结构](#-仓库结构) · [相关项目](#-相关项目)
 
@@ -57,7 +57,7 @@ GPL-3.0-or-later - see LICENSE
 | 安全 | 🟡 | 为他人发来的文件而设计：不会 panic，不猜测任何值，问题以带行号的诊断返回；没有独立审查，这里也不判断某段 G 代码能否安全运行。 |
 | 几何与 HP-GL | 🟡 | 2D 几何（带孔区域的布尔运算、偏置、粗线、简化、圆弧恢复）已构建，并用固定种子的随机形状测试；HP-GL 和 Bungard 读取器已构建，并在相同绘图上与 EH3D-COMMON 的读取器比较。 |
 | 被其他程序使用 | 🟡 | 套件中有九个程序依赖这些读取器（EH3D-AUTOLEVEL, EH3D-CAM-DEBUGGER, EH3D-GERBERVIEWER, EH3D-ISOCAM, EH3D-PHOENIX-CNC, EH3D-PHOENIX-LASER, EH3D-ROUTEPRO, EH3D-SERVER, EH3D-STENCILCAM）。 |
-| 真实硬件 | 🟡 | 不适用：文件读取库，不与机床通信。 |
+| 真实硬件 | 🟡 | 不适用：文件读取库，不与机器通信。 |
 | 文档 | 🟡 | 八种语言的 README 和 `docs/READERS.md`，说明每个读取器承诺什么、不做什么；`docs/UNIFICATION.md` 是结束套件中两套读取器的计划，但未实施：两套都保留，并用两个差异测试保持一致。 |
 
 ## 🎯 概述
@@ -76,7 +76,7 @@ GPL-3.0-or-later - see LICENSE
 
 ## 🧩 在 EH3D 中的角色
 
-EH3D-CORE-LIBS 把文件转换成套件各程序（隔离、钻孔、轮廓、激光和钢网 CAM，以及查看器）使用的数据。它没有界面，也不控制机床。计划使用 EH3D-COMMON 的类型；目前三个读取器各自独立，EH3D-DRILLPRO 仍有自己的 Excellon 读取器。
+EH3D-CORE-LIBS 把文件转换成套件各程序（隔离、钻孔、轮廓、激光和钢网 CAM，以及查看器）使用的数据。它没有界面，也不控制机器。计划使用 EH3D-COMMON 的类型；目前三个读取器各自独立，EH3D-DRILLPRO 仍有自己的 Excellon 读取器。
 
 ## 🏛️ 架构
 
@@ -118,7 +118,7 @@ EH3D-CORE-LIBS 把文件转换成套件各程序（隔离、钻孔、轮廓、�
 | 不可能存在的圆弧（半径小于弦长的一半） | 报告并按直线绘制 |
 | 不安全的内存使用 | 读取器是没有依赖、可全面审阅的安全 Rust |
 
-**没有防御的内容：** 读取干净的程序不等于经过验证的程序。这里不检查机床限位、刀具长度或碰撞，读取器也未经独立审查。请私下报告漏洞（见 [SECURITY.md](SECURITY.md)）。
+**没有防御的内容：** 读取干净的程序不等于经过验证的程序。这里不检查机器限位、刀具长度或碰撞，读取器也未经独立审查。请私下报告漏洞（见 [SECURITY.md](SECURITY.md)）。
 
 ## 🔌 接口
 
@@ -238,7 +238,7 @@ README 和文本提供英语、西班牙语、法语、意大利语、德语、�
 
 ## 🔗 相关项目
 
-* [EH3D-COMMON](https://github.com/JuanenRac/EH3D-COMMON)：套件的项目容器和机床类型；已发布
+* [EH3D-COMMON](https://github.com/JuanenRac/EH3D-COMMON)：套件的项目容器和机器类型；已发布
 * [EH3D-DRILLPRO](https://github.com/JuanenRac/EH3D-DRILLPRO)：钻孔程序；目前有自己的 Excellon 读取器
 * [EH3D-ISOCAM](https://github.com/JuanenRac/EH3D-ISOCAM)：基于 Gerber 读取器的隔离铣削
 * [EH3D-CAM-DEBUGGER](https://github.com/JuanenRac/EH3D-CAM-DEBUGGER)：对这些读取器所解释的 G 代码做仿真
