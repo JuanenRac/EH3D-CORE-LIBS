@@ -613,8 +613,17 @@ fn parse_inner(text: &str, defaults: &ExcellonDefaults, limits: &ExcellonLimits)
         } else if upper == "%" || upper == "M95" {
             st.header = false;
             started = true;
-        } else if st.header {
+        } else if st.header
+            || ["METRIC", "INCH", "ICI,"]
+                .iter()
+                .any(|w| upper.starts_with(w))
+        {
+            // a file without `M48` may still say its units and its increments
             header_line(&mut st, &upper, line);
+        } else if let Some(number) = body_tool_definition(&upper) {
+            // a tool defined in the body is defined and selected
+            tool_definition(&mut st, &upper, line);
+            st.tool = Some(number);
         } else {
             body_line(&mut st, &upper, line);
         }
@@ -859,6 +868,17 @@ fn header_line(st: &mut State, upper: &str, line: usize) {
             ),
         ),
     }
+}
+
+/// The number of the tool of a line of the body that defines it (`T1C0.8`).
+fn body_tool_definition(upper: &str) -> Option<u32> {
+    let after = upper.strip_prefix('T')?;
+    let end = after.find(|c: char| !c.is_ascii_digit())?;
+    let (number, words) = after.split_at(end);
+    (words.contains('C') && !words.contains(['X', 'Y', 'M', 'G']))
+        .then(|| number.parse().ok())
+        .flatten()
+        .filter(|n| *n > 0)
 }
 
 /// True for a line that starts like a coordinate: `X` or `Y` and then a digit, a sign or a point.

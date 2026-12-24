@@ -4,6 +4,15 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Fixed
+
+- **A drill file without `M48` keeps its units and its tools (`eh3d-parser-excellon`):** `METRIC`, `INCH` and `ICI` were read as letters of no meaning outside the header, so the units were lost, and a tool defined in the body (`T1C0.8`) was left undefined and its holes dropped.
+- **Two things of a Gerber file are told that were read without a word (`eh3d-parser-gerber`):** an arc with neither `I` nor `J` (`arc-centre-missing`) and a coordinate with a decimal point, which the format does not allow (a warning, once; the value is still read as written).
+
+### Added
+
+- **The two families of readers are compared on synthetic files with the expected result** (drill holes and Gerber outlines); the comparison is skipped with an EH3D-COMMON from before its matching change.
+
 ## [0.2.2] - Safer number formats and long plot paths, one modal tracker and more damaged-input tests
 
 ### Changed

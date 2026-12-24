@@ -412,6 +412,8 @@ struct State {
     blocks: Vec<BlockBuild>,
     /// Whether the text after `M02` was told.
     after_end_told: bool,
+    /// Whether a coordinate with a decimal point was told.
+    point_told: bool,
 }
 
 /// A block aperture while it is read.
@@ -607,6 +609,7 @@ pub fn parse_with_limits(text: &str, limits: &ParseLimits) -> GerberFile {
         incremental: false,
         blocks: Vec::new(),
         after_end_told: false,
+        point_told: false,
         x: None,
         y: None,
         mode: Mode::Linear,
@@ -1631,6 +1634,14 @@ fn function_block(st: &mut State, block: &str, line: usize) {
                 }
             }
             let Some(from) = from else { return };
+            if st.mode != Mode::Linear && i.is_none() && j.is_none() {
+                st.diag(
+                    line,
+                    Severity::Error,
+                    codes::ARC_CENTRE_MISSING,
+                    "an arc (G02/G03) has neither I nor J: it has no centre",
+                );
+            }
             let op = match st.mode {
                 Mode::Linear => Operation::Line { from, to },
                 mode => Operation::Arc {
@@ -1780,6 +1791,15 @@ fn coordinate(st: &mut State, digits: &str, line: usize) -> Option<f64> {
         );
         return None;
     };
+    if digits.contains('.') && !st.point_told {
+        st.point_told = true;
+        st.diag(
+            line,
+            Severity::Warning,
+            codes::COORDINATE_INVALID,
+            format!("'{digits}' has a decimal point, which the format does not allow; it was read as written (said once)"),
+        );
+    }
     let with_point;
     let mut digits = digits;
     if digits.contains(',') && !digits.contains('.') {
