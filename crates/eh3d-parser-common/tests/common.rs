@@ -221,12 +221,28 @@ fn the_codes_of_the_diagnostics_are_the_ones_the_tools_filter_on() {
     assert!(Severity::Error > Severity::Warning && Severity::Warning > Severity::Info);
 }
 
+/// A folder of one test in the temporary folder of the system, removed when the test ends, whether it passed or not.
+struct TestFolder(std::path::PathBuf);
+
+impl TestFolder {
+    fn new(tag: &str) -> TestFolder {
+        let dir = std::env::temp_dir().join(format!("eh3d-{tag}-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        TestFolder(dir)
+    }
+}
+
+impl Drop for TestFolder {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
 #[test]
 fn a_file_above_the_limit_is_refused_by_its_size_before_it_is_read() {
     use eh3d_parser_common::{read_file_limited, ReadError};
-    let dir = std::env::temp_dir().join(format!("eh3d_limit_{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
-    let path = dir.join("layer.gbr");
+    let dir = TestFolder::new("limit");
+    let path = dir.0.join("layer.gbr");
     std::fs::write(&path, b"0123456789").unwrap();
     let ok = read_file_limited(&path, &InputLimits { max_bytes: 10 }).unwrap();
     assert_eq!(ok.len(), 10);
@@ -237,24 +253,21 @@ fn a_file_above_the_limit_is_refused_by_its_size_before_it_is_read() {
         other => panic!("{other:?}"),
     }
     assert!(matches!(
-        read_file_limited(&dir.join("missing.gbr"), &InputLimits::default()),
+        read_file_limited(&dir.0.join("missing.gbr"), &InputLimits::default()),
         Err(ReadError::Io(_))
     ));
-    std::fs::remove_dir_all(&dir).ok();
 }
 
 #[test]
 fn a_limit_of_usize_max_reads_the_file_and_does_not_overflow() {
     use eh3d_parser_common::{read_file_limited, InputLimits};
-    let dir = std::env::temp_dir().join("eh3d-limit-max");
-    std::fs::create_dir_all(&dir).unwrap();
-    let path = dir.join("a.gbr");
+    let dir = TestFolder::new("limit-max");
+    let path = dir.0.join("a.gbr");
     std::fs::write(&path, b"0123456789").unwrap();
     let limits = InputLimits {
         max_bytes: usize::MAX,
     };
     assert_eq!(read_file_limited(&path, &limits).unwrap().len(), 10);
-    std::fs::remove_dir_all(&dir).ok();
 }
 
 // ---- bug hunt (round 4): words that are not numbers, formats with absurd digits, bytes of every shape ----

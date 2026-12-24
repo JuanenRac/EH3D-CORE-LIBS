@@ -113,11 +113,14 @@ impl Plot {
                 continue;
             };
             out.push_str(&format!("SP{};PU{},{};PD", path.pen, first.0, first.1));
-            let rest: Vec<String> = path.points[1..]
-                .iter()
-                .map(|(x, y)| format!("{x},{y}"))
-                .collect();
-            out.push_str(&rest.join(","));
+            // one command holds MAX_FIELDS fields at most: a longer path goes on in the next `PD`
+            for (n, chunk) in path.points[1..].chunks(MAX_FIELDS / 2).enumerate() {
+                if n > 0 {
+                    out.push_str(";\nPD");
+                }
+                let rest: Vec<String> = chunk.iter().map(|(x, y)| format!("{x},{y}")).collect();
+                out.push_str(&rest.join(","));
+            }
             out.push_str(";\n");
         }
         out.push_str("PU;SP0;\n");
