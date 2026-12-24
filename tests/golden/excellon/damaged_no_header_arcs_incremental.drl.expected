@@ -1,12 +1,9 @@
 units: None  zeros: None  ended: false
-drills: 0  slots: 0  routes: 1 (2 points)
-box: x 6.0000..8.0000  y 6.0000..8.0000
-diagnostics: 11
-  line 1 Error tool-undefined
-  line 1 Warning unknown-word
+tool T1 diameter 0.8000
+drills: 1  slots: 0  routes: 1 (2 points)
+box: x 1.0000..8.0000  y 1.0000..8.0000
+diagnostics: 7
   line 3 Warning deprecated-command
-  line 4 Error tool-undefined
-  line 5 Error tool-undefined
   line 6 Error arc-unsupported
   line 8 Error number-too-large
   line 9 Error tool-undefined
