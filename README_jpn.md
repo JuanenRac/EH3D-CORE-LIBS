@@ -133,7 +133,7 @@ EH3D-CORE-LIBS は、ファイルをスイートのプログラム（アイソ�
 | `eh3d-geometry` | `from_gerber(&file)`、`from_excellon(&file)`、続いて `scene.bounds()` | `Scene`（`Shape` と注記）とミリメートルの `Bounds` |
 | `eh3d-cam` | `from_scene(&scene, margin, res)`、続いて `plan(&scene, &plan)` と `close_pieces(...)` | `Bitmap`、`Pass`（ミリメートルの閉じたパスと開いたパス）、`Hole`、検査の結果 |
 
-3 つとも `Diagnostic { line, severity, code, message }`（`Severity` は `Info`、`Warning`、`Error`）と、`Error` があったかを尋ねる `is_clean()` を共有します。コマンドライン プログラム、ネットワーク アクセス、ファイル アクセスはなく、呼び出し側がテキストを渡してデータを受け取ります。 各診断には安定した `code`（`docs/DIAGNOSTICS.md` に一覧）があり、テキストではなく種類で絞り込めます。`parse_bytes` はバイト列からサイズ上限（256 MiB）付きでファイルを読み、UTF-8 でないテキストは警告付きで Latin-1 として読みます。単位のない Gerber や Excellon のファイルは、警告 `units-missing` とともにミリメートルとして読みます。共有の型は内部クレート `eh3d-parser-common` にあり、各リーダーが再エクスポートします。
+3 つとも `Diagnostic { line, severity, code, message }`（`Severity` は `Info`、`Warning`、`Error`）と、`Error` があったかを尋ねる `is_clean()` を共有します。コマンドライン プログラム、ネットワーク アクセス、ファイル アクセスはなく、呼び出し側がテキストを渡してデータを受け取ります。 各診断には安定した `code`（`docs/DIAGNOSTICS.md` に一覧）があり、テキストではなく種類で絞り込めます。`parse_bytes` はバイト列からサイズ上限（256 MiB）付きでファイルを読み、UTF-8 でないテキストは警告付きで Latin-1 として読みます。単位の宣言がない Gerber ファイルはエラー `units-undeclared` で拒否します。単位のない Excellon ファイルは、警告 `units-missing` とともにミリメートルとして読みます。共有の型は内部クレート `eh3d-parser-common` にあり、各リーダーが再エクスポートします。
 
 ## ⚙️ 設定
 

@@ -4,6 +4,10 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Changed
+
+- **A Gerber file that declares no unit is rejected (`eh3d-parser-gerber`):** a file with neither `MO` nor the old `G70` or `G71` gets the new `units-undeclared` error, with its headline in eight languages, instead of the `units-missing` warning, so `is_clean()` is false. What was read is still returned. Excellon files are read as before.
+
 ### Fixed
 
 - **A drill file without `M48` keeps its units and its tools (`eh3d-parser-excellon`):** `METRIC`, `INCH` and `ICI` were read as letters of no meaning outside the header, so the units were lost, and a tool defined in the body (`T1C0.8`) was left undefined and its holes dropped.

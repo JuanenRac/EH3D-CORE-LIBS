@@ -39,7 +39,7 @@ The suite has three readers of Gerber files: the one in this repository, `phoeni
 | Point | This reader | Note for the move |
 |---|---|---|
 | A coordinate with more digits than the format | refused with a diagnostic | The old readers may truncate; the corpus does not contain such a file on purpose. |
-| Units of a file that does not say them | millimetres with `units-missing` | Keep the notice visible. |
+| Units of a file that does not say them | Gerber: rejected with the `units-undeclared` error; Excellon: millimetres with `units-missing` | Refuse the Gerber file; keep the Excellon notice visible. |
 | Incremental coordinates | followed, with a deprecation warning | Old readers may refuse them. |
 | `AB`, `SR`, `LM`, `LR`, `LS` | read and put in place by `image::resolve` | The block is a group; compose it before adding it. |
 | Decimal comma | read as a point with `decimal-comma` | |

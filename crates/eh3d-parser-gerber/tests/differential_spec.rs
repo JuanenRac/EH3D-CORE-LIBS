@@ -88,6 +88,24 @@ fn both_readers_give_the_box_of_the_format() {
 }
 
 #[test]
+fn both_readers_reject_a_file_that_declares_no_unit() {
+    let text = "%FSLAX33Y33*%\n%ADD10C,0.01*%\nD10*\nX0Y0D02*\nX10000Y10000D01*\nM02*";
+    let file = parse(text);
+    assert!(!file.is_clean());
+    assert!(file
+        .diagnostics
+        .iter()
+        .any(|d| d.code == codes::UNITS_UNDECLARED));
+    // a sibling from before this rule has 15 codes: there is nothing to compare yet
+    if eh3d_bungard_formats::error::Code::ALL.len() < 16 {
+        eprintln!("EH3D-COMMON is older than this comparison: skipped");
+        return;
+    }
+    let told = gerber::outline(text, 64).unwrap_err();
+    assert!(told.starts_with("EH3D-FORMATS-016"), "{told}");
+}
+
+#[test]
 fn a_decimal_point_and_an_arc_without_a_centre_are_told() {
     let head = "%FSLAX33Y33*%\n%MOMM*%\n%ADD10C,0.1*%\nD10*\n";
     let file = parse(&format!("{head}X0Y0D02*\nX1.5Y0D01*\nX2.5Y0D01*\nM02*"));

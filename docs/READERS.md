@@ -10,7 +10,7 @@ All four readers (`eh3d-parser-gerber`, `eh3d-parser-excellon`, `eh3d-parser-gco
 * **Shared code.** `Severity`, `Diagnostic`, `Units`, the decoding of coordinates and the limits on numbers live in the internal crate `eh3d-parser-common`; the readers re-export them, so a program only depends on the reader it uses.
 * **Files.** `read_file_limited` refuses a file above the limit by its size on disk, before it is read into memory.
 * **Bytes.** `parse_bytes` reads a file from its bytes with a size limit (256 MiB by default) and reads text that is not UTF-8 as Latin-1, with an `input-not-utf8` warning.
-* **Units.** A Gerber or Excellon file that does not declare its units is read in millimetres, with a `units-missing` warning.
+* **Units.** A Gerber file that declares no unit (`MO`, `G70` or `G71`) is rejected with a `units-undeclared` error. An Excellon file that declares none is read in millimetres, with a `units-missing` warning.
 * **Bounded.** The G-code reader cuts a line at 512 characters and says so. A number above 1e15 is refused with `number-too-large`. A program keeps at most 5000000 blocks (`program-too-long`) and every reader at most 100000 diagnostics (`too-many-diagnostics`); `parse_with_limits` sets other limits.
 
 ## Gerber (RS-274X)

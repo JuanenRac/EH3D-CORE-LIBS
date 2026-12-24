@@ -9,4 +9,4 @@ diagnostics: 6
   line 9 Warning implied-operation
   line 12 Info deprecated-command
   line 13 Warning end-missing
-  line 13 Warning units-missing
+  line 13 Error units-undeclared

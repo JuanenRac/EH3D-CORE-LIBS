@@ -8,7 +8,8 @@ The codes are the constants of `eh3d_parser_common::codes` (re-exported by the t
 
 | Code | Readers | Severity | Meaning |
 |---|---|---|---|
-| `units-missing` | Gerber, Excellon | Warning | The file does not declare its units; millimetres are assumed (see below). |
+| `units-missing` | Excellon | Warning | The file does not declare its units; millimetres are assumed (see below). |
+| `units-undeclared` | Gerber | Error | The file declares no unit (`MO`, or the old `G70` or `G71`): it is rejected (see below). |
 | `number-too-large` | all | Error | A number is above the largest the readers accept (1e15), or a coordinate has more digits than its format. |
 | `coordinate-invalid` | Gerber, Excellon | Error | The digits are not a coordinate. |
 | `coordinate-before-format` | Gerber | Error | A coordinate comes before the `FS` command. |
@@ -130,14 +131,12 @@ The codes are the constants of `eh3d_parser_common::codes` (re-exported by the t
 
 ## When the file does not declare its units
 
-One rule, `eh3d_parser_common::resolve_units`, used by the Gerber and the Excellon readers:
+A unit the file declares (`MO`, `G70`/`G71` in Gerber; `METRIC`, `INCH`, `M71`, `M72` in Excellon) is used as it is and there is no notice. When there is none, the file keeps `units: None`, and the two formats differ:
 
-* A unit the file declares (`MO`, `G70`/`G71` in Gerber; `METRIC`, `INCH`, `M71`, `M72` in Excellon) is used as it is and there is no notice.
-* When there is none, the file keeps `units: None` (the field does not change), `effective_units()` returns millimetres, and the reader adds a **Warning with the code `units-missing`**. The warning does not make the file "not clean" (`is_clean()` looks at errors only).
+* **Gerber is rejected.** The reader adds an **Error with the code `units-undeclared`**, so the file is not clean (`is_clean()` is false) and a program that makes something from it has to refuse it. The reader never stops at a problem, so the commands are still there, with their numbers as written; `effective_units()` returns millimetres for them, which is a supposition and not the size of the board. The Gerber reader of EH3D-COMMON refuses the same files (`EH3D-FORMATS-016`).
+* **Excellon is read in millimetres** (`eh3d_parser_common::resolve_units`): `effective_units()` returns millimetres and the reader adds a **Warning with the code `units-missing`**, which does not make the file "not clean" (`is_clean()` looks at errors only).
 * Excellon reads the integer coordinates of such a file with the metric default format (3.3), as it did before; Gerber needs its `FS` format either way.
 * The G-code reader has no such rule: it starts in millimetres, as G-code controllers do, and follows `G20` / `G21`.
-
-Both readers did the same thing before (leave `units: None`, no notice); the only change is the notice and `effective_units()`.
 
 **Open decision.** Real Excellon files from old tools that omit the unit were drawn in inches by some programs (the Excellon convention of the 1980s) and in millimetres by others. Options: (a) keep millimetres (today); (b) assume inches for Excellon only; (c) make the assumed unit a setting of the caller. Nothing changes until this is decided.
 
