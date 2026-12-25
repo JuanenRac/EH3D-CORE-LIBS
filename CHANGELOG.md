@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.2.3] - Readers refuse a Gerber file without units and keep them for drill files without header
+
 ### Changed
 
 - **A Gerber file that declares no unit is rejected (`eh3d-parser-gerber`):** a file with neither `MO` nor the old `G70` or `G71` gets the new `units-undeclared` error, with its headline in eight languages, instead of the `units-missing` warning, so `is_clean()` is false. What was read is still returned. Excellon files are read as before.
