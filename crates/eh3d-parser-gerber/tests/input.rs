@@ -58,18 +58,22 @@ fn utf8_with_a_byte_order_mark_has_no_encoding_warning() {
 }
 
 #[test]
-fn a_file_without_units_gets_one_warning_and_millimetres() {
+fn a_file_without_units_is_rejected_with_one_error() {
     let file = parse_bytes(b"%FSLAX24Y24*%\n%ADD10C,0.2*%\nD10*\nX1000Y1000D02*\nM02*\n").unwrap();
     let missing: Vec<_> = file
         .diagnostics
         .iter()
-        .filter(|d| d.code == codes::UNITS_MISSING)
+        .filter(|d| d.code == codes::UNITS_UNDECLARED)
         .collect();
     assert_eq!(missing.len(), 1);
-    assert_eq!(missing[0].severity, Severity::Warning);
+    assert_eq!(missing[0].severity, Severity::Error);
     assert_eq!(file.units, None);
     assert_eq!(file.effective_units(), Units::Millimetres);
-    assert!(file.is_clean(), "a missing unit is a warning, not an error");
+    assert!(!file.is_clean(), "a file without a unit is rejected");
+    assert!(file
+        .diagnostics
+        .iter()
+        .all(|d| d.code != codes::UNITS_MISSING));
 }
 
 #[test]
@@ -80,7 +84,7 @@ fn a_file_with_units_has_no_units_warning() {
         assert!(
             file.diagnostics
                 .iter()
-                .all(|d| d.code != codes::UNITS_MISSING),
+                .all(|d| d.code != codes::UNITS_UNDECLARED),
             "{header}"
         );
         assert_eq!(file.effective_units(), file.units.unwrap());

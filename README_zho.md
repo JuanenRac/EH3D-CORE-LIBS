@@ -133,7 +133,7 @@ EH3D-CORE-LIBS 把文件转换成套件各程序（隔离、钻孔、轮廓、�
 | `eh3d-geometry` | `from_gerber(&file)`、`from_excellon(&file)`，然后 `scene.bounds()` | `Scene`（`Shape` 和说明）以及毫米的 `Bounds` |
 | `eh3d-cam` | `from_scene(&scene, margin, res)`，然后 `plan(&scene, &plan)` 和 `close_pieces(...)` | `Bitmap`、`Pass`（以毫米表示的闭合和开放路径）、`Hole` 以及各项检查的结果 |
 
-三者共用 `Diagnostic { line, severity, code, message }`（`Severity` 为 `Info`、`Warning` 或 `Error`），以及用来询问是否发现 `Error` 的 `is_clean()`。没有命令行程序，没有网络访问，也没有文件访问：调用方传入文本，得到数据。 每条诊断都有稳定的 `code`（列于 `docs/DIAGNOSTICS.md`），可按类型而不是按文字过滤。`parse_bytes` 从字节读取文件并限制大小（256 MiB），不是 UTF-8 的文本会带警告按 Latin-1 读取。没有单位的 Gerber 或 Excellon 文件按毫米读取，并给出警告 `units-missing`。共用类型位于内部 crate `eh3d-parser-common`，各读取器会重新导出。
+三者共用 `Diagnostic { line, severity, code, message }`（`Severity` 为 `Info`、`Warning` 或 `Error`），以及用来询问是否发现 `Error` 的 `is_clean()`。没有命令行程序，没有网络访问，也没有文件访问：调用方传入文本，得到数据。 每条诊断都有稳定的 `code`（列于 `docs/DIAGNOSTICS.md`），可按类型而不是按文字过滤。`parse_bytes` 从字节读取文件并限制大小（256 MiB），不是 UTF-8 的文本会带警告按 Latin-1 读取。未声明单位的 Gerber 文件会被拒绝，并给出错误 `units-undeclared`；没有单位的 Excellon 文件按毫米读取，并给出警告 `units-missing`。共用类型位于内部 crate `eh3d-parser-common`，各读取器会重新导出。
 
 ## ⚙️ 配置
 

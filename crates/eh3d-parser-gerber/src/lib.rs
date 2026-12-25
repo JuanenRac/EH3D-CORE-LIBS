@@ -39,9 +39,7 @@ pub mod snapshot;
 pub use dialect::Dialect;
 
 pub use eh3d_parser_common::{codes, Diagnostic, Severity, Units};
-use eh3d_parser_common::{
-    coordinate_error_code, decode_input, parse_f64, resolve_units, ZeroSuppression,
-};
+use eh3d_parser_common::{coordinate_error_code, decode_input, parse_f64, ZeroSuppression};
 pub use eh3d_parser_common::{read_file_limited, InputError, InputLimits, ReadError};
 
 /// Which zeros a coordinate omits.
@@ -304,7 +302,7 @@ pub struct Attribute {
 /// Everything read from a Gerber file.
 #[derive(Debug, Clone, PartialEq)]
 pub struct GerberFile {
-    /// The units (`MO`), when the file says them.
+    /// The units (`MO`, `G70`, `G71`), when the file says them. A file that says none is rejected (`units-undeclared`).
     pub units: Option<Units>,
     /// The coordinate format (`FS`), when the file says it.
     pub format: Option<CoordinateFormat>,
@@ -368,8 +366,8 @@ impl GerberFile {
             .filter(move |d| d.severity >= severity)
     }
 
-    /// The units of the file, or millimetres (with the `units-missing` warning in the
-    /// diagnostics) when it does not declare any.
+    /// The units of the file, or millimetres when it declares none. Such a file is rejected
+    /// (the `units-undeclared` error): look at [`GerberFile::is_clean`] before using what was read.
     pub fn effective_units(&self) -> Units {
         self.units.unwrap_or(eh3d_parser_common::ASSUMED_UNITS)
     }
@@ -742,7 +740,15 @@ pub fn parse_with_limits(text: &str, limits: &ParseLimits) -> GerberFile {
         );
     }
     let last = line;
-    resolve_units(st.file.units, last, &mut st.file.diagnostics);
+    if st.file.units.is_none() {
+        // nothing is supposed: inches and millimetres are both plausible (kept even past the limit of diagnostics)
+        st.file.diagnostics.push(Diagnostic::new(
+            last,
+            Severity::Error,
+            codes::UNITS_UNDECLARED,
+            "the file declares no unit (MO, or the old G70 or G71): it is rejected, its size cannot be told",
+        ));
+    }
     st.file
 }
 

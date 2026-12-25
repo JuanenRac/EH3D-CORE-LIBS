@@ -116,6 +116,7 @@ pub mod codes {
     codes! {
         // shared by several readers
         UNITS_MISSING = "units-missing",
+        UNITS_UNDECLARED = "units-undeclared",
         NUMBER_TOO_LARGE = "number-too-large",
         COORDINATE_INVALID = "coordinate-invalid",
         UNKNOWN_G_CODE = "unknown-g-code",
@@ -262,10 +263,11 @@ impl Units {
     }
 }
 
-/// The units a Gerber or Excellon file is read in when it does not declare any.
+/// The units the numbers of a file that declares none are taken in. An Excellon file is read this way; a Gerber file without units is
+/// rejected (`units-undeclared`) and this is only what `effective_units()` gives for it.
 pub const ASSUMED_UNITS: Units = Units::Millimetres;
 
-/// The one rule for a file that does not declare its units.
+/// The rule for an Excellon file that does not declare its units.
 ///
 /// A declared unit is returned as it is. When there is none, [`ASSUMED_UNITS`] (millimetres) is
 /// returned and a warning with the code [`codes::UNITS_MISSING`] is added to `diagnostics` on
