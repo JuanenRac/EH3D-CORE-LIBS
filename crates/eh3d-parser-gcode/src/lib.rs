@@ -21,8 +21,8 @@
 //!
 //! [`interpret_compensated`] follows the cutter-radius compensation (`G41`/`G42`) with a tool table of your own.
 //!
-//! Not done: the canned cycles other than the drilling ones of [`interpret_with_cycles`], tool length offsets and
-//! the Z-probing cycles; they are reported as unsupported.
+//! Not done: the canned cycles other than the drilling ones of [`interpret_with_cycles`] and [`interpret_with_more_cycles`] (which
+//! asks for `G73`, `G84`, `G85`, `G86` and `G89` too), tool length offsets and the Z-probing cycles; they are reported as unsupported.
 
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
@@ -427,6 +427,16 @@ fn parse_line(
                 i += 1;
             }
             let number: String = chars[start..i].iter().collect();
+            // Marlin: `M3 I`, `M4 I` and `M5 I` switch the inline power mode of a laser; this `I` is a flag with no number
+            if dialect == Dialect::Marlin
+                && letter == 'I'
+                && number.is_empty()
+                && words
+                    .iter()
+                    .any(|w: &Word| w.letter == 'M' && [3.0, 4.0, 5.0].contains(&w.value))
+            {
+                continue;
+            }
             match parse_number(&number) {
                 Ok(value) => words.push(Word { letter, value }),
                 Err(why) => diagnostics.push(Diagnostic {
@@ -600,8 +610,10 @@ struct State {
     g92_on: bool,
     /// The options of the canned cycles, when [`interpret_with_cycles`] asked for them.
     cycles: Option<CycleOptions>,
-    /// The canned cycle in force: 81, 82 or 83.
+    /// The canned cycle in force: 81, 82 or 83, and with `more` also 73, 84, 85, 86 or 89.
     cycle: Option<u32>,
+    /// The values of the other cycles, when [`interpret_with_more_cycles`] asked for them.
+    more: Option<MoreCycles>,
     /// The retract plane, the depth and the peck of the cycle, as written (in the units of the program, kept for the next hole).
     cycle_r: Option<f64>,
     cycle_z: Option<f64>,
@@ -715,6 +727,39 @@ impl Default for CycleOptions {
     }
 }
 
+/// What [`interpret_with_more_cycles`] needs for the cycles that [`interpret_with_cycles`] does not follow.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct MoreCycles {
+    /// How far a `G73` comes back up after a peck to break the chip, in millimetres (0: it does not come back). It is a setting of the
+    /// controller: take it from the machine configuration of your program. Not below zero.
+    pub chip_break_mm: f64,
+}
+
+impl Default for MoreCycles {
+    fn default() -> Self {
+        MoreCycles { chip_break_mm: 0.5 }
+    }
+}
+
+/// Walks a program like [`interpret_with_cycles`] and also follows `G73`, `G84`, `G85`, `G86` and `G89`, by the description of the cycles that
+/// the RS274/NGC interpreter of NIST and the documentation of LinuxCNC give:
+///
+/// * `G73`: like `G83`, but after a peck the tool comes back up only [`MoreCycles::chip_break_mm`].
+/// * `G84`, `G85`, `G89`: down at the feed, up to the retract plane at the feed, then a rapid to the return height. The turn of the spindle
+///   backwards of a `G84` (tapping) is not part of a trace, and neither are dwells.
+/// * `G86`: down at the feed, then the spindle is off while the tool comes up with a rapid.
+///
+/// `G87` and `G88` need a move by hand or an oriented spindle: they stay unsupported, move nothing and end the cycle in force. Every other
+/// program is read as [`interpret_with_cycles`] reads it. Nothing was run on a machine.
+pub fn interpret_with_more_cycles(
+    program: &Program,
+    options: &InterpretOptions,
+    cycles: &CycleOptions,
+    more: &MoreCycles,
+) -> Trace {
+    walk(program, options, None, Some(cycles), Some(more)).0
+}
+
 /// Walks a program like [`interpret_with`] and also follows the canned cycles `G81`, `G82` and `G83` as the moves they stand for (see [`CycleOptions`]).
 /// Every other canned cycle (`G73`, `G84`..`G89`) and cutter compensation (`G41`, `G42`) are told as unsupported and move nothing, as in [`interpret`].
 /// A cycle with no `R` or no `Z`, a depth that is not below `R`, a `G83` without a positive `Q`, or a cycle in incremental distance mode is
@@ -724,7 +769,7 @@ pub fn interpret_with_cycles(
     options: &InterpretOptions,
     cycles: &CycleOptions,
 ) -> Trace {
-    walk(program, options, None, Some(cycles)).0
+    walk(program, options, None, Some(cycles), None).0
 }
 
 /// Walks a program, keeping the modal state, and returns its motions.
@@ -734,7 +779,7 @@ pub fn interpret(program: &Program) -> Trace {
 
 /// Like [`interpret`] with the options of your own.
 pub fn interpret_with(program: &Program, options: &InterpretOptions) -> Trace {
-    walk(program, options, None, None).0
+    walk(program, options, None, None, None).0
 }
 
 /// Like [`interpret_with`], and also follows the commands that move the origin: `G92` (and `G92.1`, `G92.2`, `G92.3`), `G28` and
@@ -749,7 +794,7 @@ pub fn interpret_coordinates(
     options: &InterpretOptions,
     coordinates: &CoordinateOptions,
 ) -> CoordinateTrace {
-    let (trace, state) = walk(program, options, Some(coordinates), None);
+    let (trace, state) = walk(program, options, Some(coordinates), None, None);
     CoordinateTrace { trace, state }
 }
 
@@ -779,6 +824,7 @@ fn initial_state(
         g92_on: false,
         cycles: cycles.copied(),
         cycle: None,
+        more: None,
         cycle_r: None,
         cycle_z: None,
         cycle_q: None,
@@ -793,8 +839,10 @@ fn walk(
     options: &InterpretOptions,
     coordinates: Option<&CoordinateOptions>,
     cycles: Option<&CycleOptions>,
+    more: Option<&MoreCycles>,
 ) -> (Trace, CoordinateState) {
     let mut state = initial_state(options, coordinates, cycles);
+    state.more = more.copied();
     let mut trace = Trace {
         diagnostics: program.diagnostics.clone(),
         ..Trace::default()
@@ -1168,6 +1216,11 @@ fn run_block(block: &Block, st: &mut State, trace: &mut Trace, dialect: Dialect)
                         st.cancelled = false;
                         st.cycle = Some((code / 10) as u32);
                     }
+                    730 | 840 | 850 | 860 | 890 if st.more.is_some() => {
+                        st.motion = None;
+                        st.cancelled = false;
+                        st.cycle = Some((code / 10) as u32);
+                    }
                     980 | 990 if st.cycles.is_some() => st.cycle_to_r = code == 990,
                     930 | 950 => diag(
                         trace,
@@ -1236,6 +1289,12 @@ fn run_block(block: &Block, st: &mut State, trace: &mut Trace, dialect: Dialect)
                     }
                     c if (810..=890).contains(&c) => {
                         skip_motion = true;
+                        // the holes written after it are not holes of the cycle that was in force before
+                        if st.more.is_some() {
+                            st.cycle = None;
+                            st.motion = None;
+                            st.cancelled = true;
+                        }
                         diag(
                             trace,
                             block.line,
@@ -1419,7 +1478,7 @@ fn cycle_step(
     }
 }
 
-/// A hole of `G81`, `G82` or `G83` at the position of the block (see [`CycleOptions`]).
+/// A hole of a canned cycle at the position of the block (see [`CycleOptions`] and [`MoreCycles`]).
 fn run_cycle(
     block: &Block,
     st: &mut State,
@@ -1477,13 +1536,13 @@ fn run_cycle(
         );
         return;
     }
-    let peck = if cycle == 83 {
+    let peck = if cycle == 83 || cycle == 73 {
         let q = st.cycle_q.map(|q| scale(st, q)).unwrap_or(0.0);
         if !(q > 0.0 && q.is_finite()) {
             refuse(
                 trace,
                 codes::CYCLE_PARAMETER_MISSING,
-                "G83 needs a peck (Q) above zero: the block moved nothing".to_string(),
+                format!("G{cycle} needs a peck (Q) above zero: the block moved nothing"),
             );
             return;
         }
@@ -1492,7 +1551,7 @@ fn run_cycle(
                 trace,
                 codes::CYCLE_PARAMETER_INVALID,
                 format!(
-                    "G83 would take more than {} pecks: the block moved nothing",
+                    "G{cycle} would take more than {} pecks: the block moved nothing",
                     options.max_pecks
                 ),
             );
@@ -1549,7 +1608,11 @@ fn run_cycle(
                 let next = (depth - q).max(z);
                 go(st, trace, Motion::Linear, Point3 { x, y, z: next });
                 depth = next;
-                if depth > z {
+                if depth > z && cycle == 73 {
+                    let chip_break = st.more.map_or(0.0, |m| m.chip_break_mm.max(0.0));
+                    let up = (depth + chip_break).min(r);
+                    go(st, trace, Motion::Rapid, Point3 { x, y, z: up });
+                } else if depth > z {
                     go(st, trace, Motion::Rapid, Point3 { x, y, z: r });
                     let down = (depth + options.clearance_mm.max(0.0)).min(r);
                     go(st, trace, Motion::Rapid, Point3 { x, y, z: down });
@@ -1558,7 +1621,16 @@ fn run_cycle(
         }
     }
     let back = if st.cycle_to_r { r } else { safe };
+    // a tap and a boring bar that does not stop come out at the feed; G86 stops the spindle while it comes out
+    if matches!(cycle, 84 | 85 | 89) {
+        go(st, trace, Motion::Linear, Point3 { x, y, z: r });
+    }
+    let spindle_on = st.spindle_on;
+    if cycle == 86 {
+        st.spindle_on = false;
+    }
     go(st, trace, Motion::Rapid, Point3 { x, y, z: back });
+    st.spindle_on = spindle_on;
 }
 
 fn run_motion(

@@ -11,10 +11,11 @@
 //!
 //! The 2D geometry with no dependency: `polygon` (regions with holes, area, centroid, orientation, point in polygon and the simplification of
 //! Douglas and Peucker), `boolean` (union, intersection, difference and exclusive or), `offset` (grow, shrink and thick lines with a tolerance)
-//! and `arcfit` (the arcs recovered from chains of short lines).
+//! and `arcfit` (the arcs recovered from chains of short lines). `fill` gives the straight cuts that clear the inside of closed shapes with a tool.
 
 pub mod arcfit;
 pub mod boolean;
+pub mod fill;
 mod macros;
 pub mod offset;
 pub mod polygon;

@@ -53,6 +53,15 @@ What a controller would run differently from what was read is an error, so that 
 * A cycle with no `R` or no `Z`, or a `G83` with no `Q` above zero, is `cycle-parameter-missing`; a depth that is not below `R`, a cycle in incremental distance mode (`G91`) or outside the XY plane and a `G83` with too many pecks are `cycle-parameter-invalid` (or `plane-unsupported`); the block moves nothing.
 * The values (`clearance_mm`, `max_pecks`) belong in the machine configuration of the program that calls the reader. The rule was written from the description of the cycles by the controllers, and the traces are compared only with the ones worked out by hand in `tests/canned.rs`; nothing was run on a machine.
 
+`interpret_with_more_cycles(&program, &InterpretOptions, &CycleOptions, &MoreCycles)` also follows `G73`, `G84`, `G85`, `G86` and `G89`, by the description of the cycles that the RS274/NGC interpreter of NIST and the documentation of LinuxCNC give. No other function changes: for them these codes are still not followed.
+
+* `G73` feeds down `Q` at a time and after each peck comes back up only `MoreCycles::chip_break_mm` (0.5 by default; it is a setting of the controller, to be taken from the machine configuration).
+* `G84`, `G85` and `G89` feed down, feed back up to `R` and then go up to the return height with a rapid. The spindle turning backwards in a `G84` and the dwell of a `G89` are not part of a trace.
+* `G86` feeds down and comes up with a rapid with the spindle off.
+* `G87` and `G88` need a move by hand or an oriented spindle: they are errors, move nothing and end the cycle in force, so that a later line with only `X` and `Y` moves nothing either.
+
+The dialect of Marlin takes the `I` with no number of `M3 I`, `M4 I` and `M5 I` (the inline power mode of a laser) as a flag: it gives no word and no notice.
+
 ## Cutter radius compensation (opt in)
 
 `interpret_compensated(&program, &InterpretOptions, &ToolTable)` walks a program like `interpret_with` and also follows `G41` (the tool left of the way of the cut), `G42` (right) and `G40`: the segments are those of the centre of the tool in the XY plane. `ToolTable::set_radius(d, mm)` or `set_diameter(d, mm)` fills the table that the `D` word of the `G41`/`G42` block names; the values are millimetres whatever the units of the program, and they belong in the machine configuration of the caller.
@@ -64,16 +73,20 @@ What a controller would run differently from what was read is an error, so that 
 
 ## Post-processors (`eh3d-post`)
 
-`post(&toolpath, &rules)` writes a `Toolpath` (millimetres and millimetres per minute: comments, rapids, lines, arcs in the XY plane, waits, spindle and tool changes) as `PostRules` say. The rules are a text of `key = value` lines (`PostRules::parse`): `name` and `max_line_length` are required; `comment` (`semicolon`, `parentheses`, `none`), `arcs` (`ij`, `lines`), `arc_tolerance_mm`, `dwell_unit` (`s`, `ms`), `preamble` and `postamble` (one line each, repeatable), `spindle_cw` and `spindle_ccw` (`{speed}`), `spindle_off` and `tool_change` (`{tool}`). There is no script and no other placeholder. `GRBL_RULES` is the built-in family; it has no tool change. An arc shorter than the three decimals of the program is written as a line, never as a whole circle. `v_bit_width(tip, angle, depth)` gives the width of the cut of a V bit. No controller was run.
+`post(&toolpath, &rules)` writes a `Toolpath` (millimetres and millimetres per minute: comments, rapids, lines, arcs in the XY plane, waits, spindle and tool changes) as `PostRules` say. The rules are a text of `key = value` lines (`PostRules::parse`): `name` and `max_line_length` are required; `comment` (`semicolon`, `parentheses`, `none`), `arcs` (`ij`, `lines`), `arc_tolerance_mm`, `dwell_unit` (`s`, `ms`), `preamble` and `postamble` (one line each, repeatable), `spindle_cw` and `spindle_ccw` (`{speed}`), `spindle_off` and `tool_change` (`{tool}`). There is no script and no other placeholder. `GRBL_RULES`, `LINUXCNC_RULES` and `MARLIN_RULES` are the built-in families (GRBL and Marlin have no tool change; Marlin takes the arcs as lines and the wait in milliseconds). An arc shorter than the three decimals of the program is written as a line, never as a whole circle. `v_bit_width(tip, angle, depth)` gives the width of the cut of a V bit. No controller was run.
 
 ## What is not done
 
-* `G41`/`G42` outside `interpret_compensated`, and the canned cycles other than `G81`, `G82` and `G83` (and these three without `interpret_with_cycles`) are errors, and the block moves nothing.
+* `G41`/`G42` outside `interpret_compensated`, and the canned cycles other than `G81`, `G82` and `G83` (and these three without `interpret_with_cycles`; `G73`, `G84`, `G85`, `G86` and `G89` without `interpret_with_more_cycles`) are errors, and the block moves nothing.
 * Tool length offsets and probing cycles are read but their effect on the position is not tracked.
 * The position before the first move is taken as X0 Y0 Z0 of the work coordinate system the program uses; the reader cannot know where the machine really is, so a table limit is only as good as that assumption. `G92`, `G28`, `G30`, `G53`, `G10` and the probing cycles leave the position as it was and are told with the warning `position-untracked`, unless the program is walked with `interpret_coordinates` (next section).
 * Planes other than XY for arcs (`G18` and `G19` are an error and the arc is drawn as a line).
 * The pattern offset of Excellon (`M02X..`) and a drill file without a header whose format has to be guessed are not read: the first is an error so that no hole is invented, the second is read with the format of the caller (`ExcellonDefaults`).
 * None of this has been tried on a collection of real production files, and nothing here decides whether a program is safe to run on a machine.
+
+## Filling closed shapes (`eh3d-geometry`)
+
+`fill::straight_fill(rings, &StraightFill)` gives the straight cuts, from left to right and from the lowest line up, that clear the inside of closed shapes with a tool: a shape inside another one is left standing and the centre of the tool is never closer to an outline than its radius. `whole_units` puts the lines and the ends on whole units, for a machine that only knows those. It was written from the fill that two programs of the suite carry each (the machine program and the CNC program); they still use their own, and the two were not run against this one.
 
 ## HP-GL and Bungard plots (`eh3d-parser-hpgl`)
 

@@ -83,13 +83,63 @@ postamble = M5
 postamble = M2
 ";
 
+/// The rules of LinuxCNC, written from its public G-code documentation: comments in parentheses, arc centres from the start (`G91.1`), a wait in
+/// seconds and `T M6` for a change of tool. No controller was run.
+pub const LINUXCNC_RULES: &str = "\
+name = LinuxCNC
+comment = parentheses
+arcs = ij
+arc_tolerance_mm = 0.002
+dwell_unit = s
+max_line_length = 255
+preamble = G21 G90 G17 G94 G40 G49
+preamble = G91.1
+spindle_cw = M3 S{speed}
+spindle_ccw = M4 S{speed}
+spindle_off = M5
+tool_change = T{tool} M6
+postamble = M5
+postamble = M2
+";
+
+/// The rules of Marlin, written from its public G-code documentation: `G4 P` is in milliseconds, arcs are cut into lines (`G2`/`G3` is a choice of
+/// each build of the firmware), the line is the 96 characters of its default buffer and there is no change of tool. No controller was run.
+pub const MARLIN_RULES: &str = "\
+name = Marlin
+comment = semicolon
+arcs = lines
+arc_tolerance_mm = 0.002
+dwell_unit = ms
+max_line_length = 95
+preamble = G21
+preamble = G90
+spindle_cw = M3 S{speed}
+spindle_ccw = M4 S{speed}
+spindle_off = M5
+postamble = M5
+";
+
 /// The largest rules text read, in bytes.
 const MAX_RULES_BYTES: usize = 64 * 1024;
 
 impl PostRules {
     /// The built-in rules of [`GRBL_RULES`].
     pub fn grbl() -> PostRules {
-        match PostRules::parse(GRBL_RULES) {
+        PostRules::built_in(GRBL_RULES)
+    }
+
+    /// The built-in rules of [`LINUXCNC_RULES`].
+    pub fn linuxcnc() -> PostRules {
+        PostRules::built_in(LINUXCNC_RULES)
+    }
+
+    /// The built-in rules of [`MARLIN_RULES`].
+    pub fn marlin() -> PostRules {
+        PostRules::built_in(MARLIN_RULES)
+    }
+
+    fn built_in(text: &str) -> PostRules {
+        match PostRules::parse(text) {
             Ok(rules) => rules,
             Err(why) => unreachable!("the built-in rules are read by the tests: {why}"),
         }
