@@ -14,6 +14,10 @@ All notable changes to this project are documented here.
 
 - **The reader of Marlin takes `M3 I`, `M4 I` and `M5 I` (`eh3d-parser-gcode`):** the `I` with no number, which was the error `word-number-invalid`, is now a flag with no notice, so a laser program in inline mode is read as clean. Other dialects and other lines are read as before.
 
+### Fixed
+
+- **Hostile 3D files cannot hang the reader or fill the memory (`eh3d-model3d`):** a VRML colour index larger than any list overflowed; a VRML face set used again and again was copied each time with no limit of work or time; a STEP file whose assembly chains give no name was walked a number of times that doubled with each level; a STEP name of thousands of escapes that never end took quadratic time; the number of arguments of the entities, of faces named by the solids and of bytes of the assembly paths now have limits, and a caller cannot ask for a B-spline degree above the one the reader holds. Seeded and built hostile tests cover each case.
+
 ## [0.2.3] - Readers refuse a Gerber file without units and keep them for drill files without header
 
 ### Changed

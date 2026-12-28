@@ -540,6 +540,9 @@ struct Walker<'p> {
     visits: usize,
     triangles: usize,
     vertices: usize,
+    /// The numbers of the face sets copied so far, also those of a set that draws nothing.
+    work: usize,
+    started: std::time::Instant,
     parts: Vec<Part>,
     notes: Vec<Note>,
 }
@@ -565,6 +568,16 @@ impl Walker<'_> {
         }
     }
 
+    fn in_time(&self) -> Result<(), ModelError> {
+        if self.started.elapsed().as_millis() > u128::from(self.limits.max_ms) {
+            return Err(limit(format!(
+                "the reading took more than {} ms (max_ms)",
+                self.limits.max_ms
+            )));
+        }
+        Ok(())
+    }
+
     fn child(&self, node: &Node, field: &str) -> Option<usize> {
         node.nodes(field).first().copied()
     }
@@ -575,6 +588,7 @@ impl Walker<'_> {
             return Ok(());
         };
         self.visits += 1;
+        self.in_time()?;
         if self.visits > self.limits.max_nodes {
             return Err(limit(format!(
                 "the nodes are used more than {} times",
@@ -644,10 +658,12 @@ impl Walker<'_> {
             | "Normal"
             | "TextureCoordinate" => Ok(()),
             other => {
+                // the name is cut first: a very long one must not be copied at every use
+                let short: String = other.chars().take(60).collect();
                 let named = if self.prototypes.contains(other) {
-                    format!("PROTO {other}")
+                    format!("PROTO {short}")
                 } else {
-                    other.to_owned()
+                    short
                 };
                 self.note(NoteKind::SkippedNode, &named);
                 Ok(())
@@ -698,7 +714,7 @@ impl Walker<'_> {
                 geometry.numbers("radius").first().copied().unwrap_or(1.0),
             ),
             other => {
-                let other = other.to_owned();
+                let other: String = other.chars().take(60).collect();
                 self.note(NoteKind::SkippedNode, &other);
                 return Ok(());
             }
@@ -799,6 +815,16 @@ impl Walker<'_> {
         if count > self.limits.max_triangles.saturating_mul(3) {
             return Err(limit("more points than the triangles allowed could use"));
         }
+        // a set used again and again is paid for each time, whether it draws or not
+        self.work = self
+            .work
+            .saturating_add(numbers.len())
+            .saturating_add(set.numbers("coordIndex").len());
+        if self.work > self.limits.max_values.saturating_mul(4) {
+            return Err(limit(
+                "the face sets are used again more often than the numbers allowed (max_values)",
+            ));
+        }
         let points: Vec<[f64; 3]> = (0..count)
             .map(|i| [numbers[3 * i], numbers[3 * i + 1], numbers[3 * i + 2]])
             .collect();
@@ -806,7 +832,11 @@ impl Walker<'_> {
             .child(set, "color")
             .and_then(|i| nodes.get(i))
             .map_or(&[], |c| c.numbers("color"));
-        let colour_at = |i: usize| colours.get(3 * i..3 * i + 3).map(rgb);
+        // the index comes from the file: it may be as large as a number can be
+        let colour_at = |i: usize| {
+            let start = i.checked_mul(3)?;
+            colours.get(start..start.checked_add(3)?).map(rgb)
+        };
         let per_vertex = set.flag("colorPerVertex", true);
         if per_vertex && !colours.is_empty() {
             self.note(NoteKind::VertexColours, "");
@@ -844,6 +874,7 @@ impl Walker<'_> {
                             .then(|| colour_at(chosen as usize))
                             .flatten()
                     };
+                    self.in_time()?;
                     self.cut_face(&mut face, ccw, colour, &mut out)?;
                     face_number += 1;
                     face.clear();
@@ -1080,6 +1111,8 @@ pub fn read_vrml(text: &str, limits: &Limits) -> Result<Model, ModelError> {
         visits: 0,
         triangles: 0,
         vertices: 0,
+        work: 0,
+        started: parser.started,
         parts: Vec::new(),
         notes: Vec::new(),
     };

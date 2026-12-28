@@ -43,6 +43,17 @@ pub const MAX_PATHS: usize = 64;
 /// The most characters of a name.
 const MAX_CHARS: usize = 200;
 
+/// The most bytes of a written name that are looked at: far more than [`MAX_CHARS`] characters
+/// written with escapes need, so that a name of megabytes costs no more than a long one.
+const MAX_WRITTEN: usize = 64 * MAX_CHARS;
+
+/// The most occurrences that are walked for one solid: a file whose chains give no name would
+/// otherwise be walked a number of times that doubles with each level.
+const MAX_STEPS: usize = 4096;
+
+/// The most bytes of the paths of all the solids of a file together.
+pub(super) const MAX_PATH_BYTES: usize = 32 * 1024 * 1024;
+
 /// Every name that a STEP file gives to one solid, as written, and the name shown for it.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct StepNames {
@@ -99,9 +110,18 @@ pub struct FaceColour {
 /// taken out, trimmed and cut to [`MAX_CHARS`] characters.
 pub(super) fn text(arg: Option<&Arg>) -> String {
     match arg {
-        Some(Arg::Text(t)) => clean(&decode(t)),
+        Some(Arg::Text(t)) => clean(&decode(written_start(t))),
         _ => String::new(),
     }
+}
+
+/// The first [`MAX_WRITTEN`] bytes of a text, cut between two characters.
+fn written_start(text: &str) -> &str {
+    let mut end = text.len().min(MAX_WRITTEN);
+    while !text.is_char_boundary(end) {
+        end -= 1;
+    }
+    &text[..end]
 }
 
 fn clean(text: &str) -> String {
@@ -410,6 +430,7 @@ impl<'a, 'm> Index<'a, 'm> {
         trail: &mut Vec<Step>,
         seen: &mut Vec<usize>,
         out: &mut Vec<Step>,
+        steps: &mut usize,
     ) {
         if out.len() >= MAX_PATHS {
             return;
@@ -422,6 +443,10 @@ impl<'a, 'm> Index<'a, 'm> {
             return;
         }
         for &occurrence in above {
+            if *steps >= MAX_STEPS || out.len() >= MAX_PATHS {
+                return;
+            }
+            *steps += 1;
             let parent = self
                 .map
                 .get(&occurrence)
@@ -435,7 +460,7 @@ impl<'a, 'm> Index<'a, 'm> {
                 Some(p) if seen.contains(&p) => self.emit(Some(definition), trail, false, out),
                 Some(p) => {
                     seen.push(p);
-                    self.paths(p, trail, seen, out);
+                    self.paths(p, trail, seen, out, steps);
                     seen.pop();
                 }
             }
@@ -445,12 +470,14 @@ impl<'a, 'm> Index<'a, 'm> {
 }
 
 /// The names of the solids given, in the same order, with the labels shown made different.
-pub(super) fn solid_names(reader: &Reader<'_>, solids: &[usize]) -> Vec<StepNames> {
+pub(super) fn solid_names(reader: &Reader<'_>, solids: &[usize]) -> Result<Vec<StepNames>, String> {
     let map = reader.map;
     let index = Index::new(reader);
     let styles = super::style::solid_styles(map, solids);
     let mut out: Vec<StepNames> = Vec::with_capacity(solids.len());
+    let mut path_bytes = 0usize;
     for (solid, style) in solids.iter().zip(styles) {
+        reader.in_time()?;
         let mut names = StepNames {
             solid: map
                 .get(solid)
@@ -481,14 +508,23 @@ pub(super) fn solid_names(reader: &Reader<'_>, solids: &[usize]) -> Vec<StepName
             names.product = product;
             names.product_id = product_id;
             let mut found: Vec<Step> = Vec::new();
-            index.paths(d, &mut Vec::new(), &mut vec![d], &mut found);
+            index.paths(d, &mut Vec::new(), &mut vec![d], &mut found, &mut 0);
+            path_bytes = found
+                .iter()
+                .fold(path_bytes, |sum, (path, _)| sum.saturating_add(path.len()));
+            if path_bytes > MAX_PATH_BYTES {
+                return Err(format!(
+                    "the paths of the assemblies are longer than the {} MiB that the settings allow",
+                    MAX_PATH_BYTES / (1024 * 1024)
+                ));
+            }
             (names.occurrences, names.placements) = found.into_iter().unzip();
         }
         names.label = shown(&names);
         out.push(names);
     }
     make_different(&mut out);
-    out
+    Ok(out)
 }
 
 /// The name shown for a solid, before the repeats are told apart.
