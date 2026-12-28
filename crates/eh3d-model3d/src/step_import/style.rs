@@ -26,6 +26,7 @@
 //! Reading the styles never fails the reading of the solids.
 
 use std::collections::BTreeMap;
+use std::rc::Rc;
 
 use super::names::{reference, text};
 use super::{Arg, Entity};
@@ -214,7 +215,8 @@ pub(super) fn item_colours(
 pub(super) fn solid_styles(map: &BTreeMap<usize, Entity>, solids: &[usize]) -> Vec<Style> {
     // the styled items of each item, and the layers each item is on, in the order of the file
     let mut styled: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
-    let mut layers: BTreeMap<usize, Vec<String>> = BTreeMap::new();
+    // a layer may list millions of items: they share one copy of its name
+    let mut layers: BTreeMap<usize, Vec<Rc<str>>> = BTreeMap::new();
     for (id, e) in map {
         match e.name.as_str() {
             "STYLED_ITEM" | "OVER_RIDING_STYLED_ITEM" => {
@@ -223,7 +225,7 @@ pub(super) fn solid_styles(map: &BTreeMap<usize, Entity>, solids: &[usize]) -> V
                 }
             }
             "PRESENTATION_LAYER_ASSIGNMENT" => {
-                let name = text(e.args.first());
+                let name: Rc<str> = text(e.args.first()).into();
                 if name.is_empty() {
                     continue;
                 }
@@ -261,8 +263,10 @@ pub(super) fn solid_styles(map: &BTreeMap<usize, Entity>, solids: &[usize]) -> V
             on.extend(styled.get(solid).into_iter().flatten().copied());
             for item in on {
                 for name in layers.get(&item).into_iter().flatten() {
-                    if out.layers.len() < MAX_LAYERS && !out.layers.contains(name) {
-                        out.layers.push(name.clone());
+                    if out.layers.len() < MAX_LAYERS
+                        && !out.layers.iter().any(|l| l.as_str() == &**name)
+                    {
+                        out.layers.push(name.to_string());
                     }
                 }
             }

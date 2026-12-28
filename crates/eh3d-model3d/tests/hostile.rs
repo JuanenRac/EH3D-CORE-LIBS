@@ -286,3 +286,121 @@ fn a_time_that_is_spent_stops_the_reading_with_a_limit_error() {
     let _ = Format::Step;
     assert_eq!(Limits::default().max_ms, 10_000);
 }
+
+/// `step_text(1)` with more lines at the end of its data section.
+fn step_with(lines: &str) -> String {
+    let base = step_text(1);
+    let data = base
+        .strip_suffix("ENDSEC;\nEND-ISO-10303-21;\n")
+        .expect("the end of the sample");
+    format!("{data}{lines}ENDSEC;\nEND-ISO-10303-21;\n")
+}
+
+/// The solids named, in a representation that is the shape of a product definition placed by two
+/// occurrences on each of 30 levels: a billion chains from the solid to the top.
+fn doubled_assembly(solids: &[usize], name: &str) -> String {
+    let items: Vec<String> = solids.iter().map(|s| format!("#{s}")).collect();
+    let mut out = format!(
+        "#500=SHAPE_REPRESENTATION('',({}),$);\n#501=SHAPE_DEFINITION_REPRESENTATION(#502,#500);\n#502=PRODUCT_DEFINITION_SHAPE('','',#1000);\n",
+        items.join(",")
+    );
+    for level in 0..30 {
+        let (child, parent) = (1000 + level, 1001 + level);
+        out.push_str(&format!("#{child}=PRODUCT_DEFINITION('','',$,$);\n"));
+        for side in 0..2 {
+            out.push_str(&format!(
+                "#{}=NEXT_ASSEMBLY_USAGE_OCCURRENCE('','{name}','',#{parent},#{child},$);\n",
+                2000 + 2 * level + side
+            ));
+        }
+    }
+    out.push_str("#1030=PRODUCT_DEFINITION('','',$,$);\n");
+    out
+}
+
+#[test]
+fn a_colour_index_past_every_number_is_no_colour_and_no_overflow() {
+    for per_vertex in ["TRUE", "FALSE"] {
+        let text = format!(
+            "#VRML V2.0 utf8\nShape {{ geometry IndexedFaceSet {{ colorPerVertex {per_vertex} colorIndex [ 1e300, 0 ] color Color {{ color [ 1 0 0 ] }} coordIndex [ 0, 1, 2, -1 ] coord Coordinate {{ point [ 0 0 0, 1 0 0, 0 1 0 ] }} }} }}\n"
+        );
+        let model = read_vrml(&text, &Limits::default()).unwrap();
+        assert_eq!(model.parts[0].colour, None);
+    }
+}
+
+#[test]
+fn a_face_set_that_draws_nothing_cannot_be_used_without_end() {
+    let text = format!(
+        "#VRML V2.0 utf8\nDEF S Shape {{ geometry IndexedFaceSet {{ coordIndex [ 0 1 -1 ] coord Coordinate {{ point [ {} ] }} }} }}\n{}",
+        "0 0 0 ".repeat(1_000),
+        "USE S\n".repeat(1_000)
+    );
+    let limits = Limits {
+        max_values: 10_000,
+        ..Limits::default()
+    };
+    let e = read_vrml(&text, &limits).unwrap_err();
+    assert_eq!(e.kind, ErrorKind::Limit, "{e}");
+}
+
+#[test]
+fn chains_of_assemblies_with_no_names_are_not_walked_without_end() {
+    let text = step_with(&doubled_assembly(&[101], ""));
+    let start = Instant::now();
+    let got = read_step(&text, &Limits::default());
+    assert!(start.elapsed() < LIMIT, "Slow ({:?})", start.elapsed());
+    assert!(got.is_ok(), "{got:?}");
+}
+
+#[test]
+fn many_solids_with_long_paths_are_refused_before_they_fill_the_memory() {
+    let mut lines = String::new();
+    let mut solids = vec![101];
+    for i in 0..100 {
+        lines.push_str(&format!("#{}=FACETED_BREP('',#91);\n", 3000 + i));
+        solids.push(3000 + i);
+    }
+    lines.push_str(&doubled_assembly(&solids, &"n".repeat(200)));
+    let start = Instant::now();
+    let got = read_step(&step_with(&lines), &Limits::default());
+    assert!(start.elapsed() < LIMIT, "Slow ({:?})", start.elapsed());
+    assert!(
+        got.as_ref().is_err_and(|e| e.kind == ErrorKind::Limit),
+        "{got:?}"
+    );
+}
+
+#[test]
+fn a_name_of_thousands_of_escapes_that_never_end_is_read_at_once() {
+    let name = "\\X2\\".repeat(200_000);
+    let text = step_text(1).replace("FACETED_BREP('a'", &format!("FACETED_BREP('{name}'"));
+    let start = Instant::now();
+    let got = read_step(&text, &Limits::default());
+    assert!(start.elapsed() < LIMIT, "Slow ({:?})", start.elapsed());
+    assert!(got.is_ok());
+}
+
+#[test]
+fn an_entity_of_millions_of_arguments_is_refused() {
+    let text = step_with(&format!("#9000=A({});\n", "$".repeat(1_000_001)));
+    let limits = Limits {
+        max_step_entities: 1_000,
+        ..Limits::default()
+    };
+    let e = read_step(&text, &limits).unwrap_err();
+    assert_eq!(e.kind, ErrorKind::Limit, "{e}");
+}
+
+#[test]
+fn more_solids_than_faces_allowed_are_refused_before_their_names_are_read() {
+    let lines: String = (0..10)
+        .map(|i| format!("#{}=FACETED_BREP('',#91);\n", 3000 + i))
+        .collect();
+    let limits = Limits {
+        max_step_faces: 10,
+        ..Limits::default()
+    };
+    let e = read_step(&step_with(&lines), &limits).unwrap_err();
+    assert_eq!(e.kind, ErrorKind::Limit, "{e}");
+}

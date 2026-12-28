@@ -115,10 +115,10 @@ pub(crate) fn expand_knots(
     if degree == 0 {
         return Err(refused(&format!("the degree {what} is 0")));
     }
-    if degree > limits.max_degree as usize {
+    if degree > limits.max_degree.min(DEGREE_CAP) as usize {
         return Err(over_limit(&format!(
             "the degree {what} is {degree}, and the settings allow {}",
-            limits.max_degree
+            limits.max_degree.min(DEGREE_CAP)
         )));
     }
     if count < degree + 1 {
@@ -204,10 +204,10 @@ pub(crate) fn derived_knots(
     if degree == 0 {
         return Err(refused(&format!("the degree {what} is 0")));
     }
-    if degree > limits.max_degree as usize {
+    if degree > limits.max_degree.min(DEGREE_CAP) as usize {
         return Err(over_limit(&format!(
             "the degree {what} is {degree}, and the settings allow {}",
-            limits.max_degree
+            limits.max_degree.min(DEGREE_CAP)
         )));
     }
     if count < degree + 1 {

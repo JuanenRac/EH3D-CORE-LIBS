@@ -124,6 +124,8 @@ struct Entity {
 struct Cursor<'a> {
     bytes: &'a [u8],
     at: usize,
+    /// The arguments that the entities of the file may still have.
+    args_left: usize,
 }
 
 impl Cursor<'_> {
@@ -165,7 +167,13 @@ impl Cursor<'_> {
                 Some(b',') => {
                     self.at += 1;
                 }
-                Some(_) => items.push(self.value(depth)?),
+                Some(_) => {
+                    self.args_left = self
+                        .args_left
+                        .checked_sub(1)
+                        .ok_or("the file has more arguments than the settings allow")?;
+                    items.push(self.value(depth)?);
+                }
             }
         }
     }
@@ -334,6 +342,8 @@ fn without_comments(statement: &str) -> String {
 fn entities(text: &str, limits: &StepLimits) -> Result<BTreeMap<usize, Entity>, String> {
     let mut map: BTreeMap<usize, Entity> = BTreeMap::new();
     let started = std::time::Instant::now();
+    // an argument takes far more memory than its byte of the file
+    let mut args_left = limits.max_entities.saturating_mul(8).max(1_000_000);
     for statement in statements(text)? {
         if started.elapsed().as_millis() > u128::from(limits.max_ms) {
             return Err(format!(
@@ -363,6 +373,7 @@ fn entities(text: &str, limits: &StepLimits) -> Result<BTreeMap<usize, Entity>, 
         let mut cursor = Cursor {
             bytes: body.as_bytes(),
             at: 0,
+            args_left,
         };
         cursor.skip_space();
         let entity = if cursor.peek() == Some(b'(') {
@@ -386,6 +397,7 @@ fn entities(text: &str, limits: &StepLimits) -> Result<BTreeMap<usize, Entity>, 
                 args: cursor.list(0).map_err(|e| format!("#{id}: {e}"))?,
             }
         };
+        args_left = cursor.args_left;
         if map.insert(id, entity).is_some() {
             return Err(format!("#{id} is defined twice"));
         }
@@ -557,6 +569,16 @@ const SURFACES: [&str; 12] = [
 ];
 
 impl Reader<'_> {
+    fn in_time(&self) -> Result<(), String> {
+        if self.started.elapsed().as_millis() > u128::from(self.max_ms) {
+            return Err(format!(
+                "the reading took longer than the {} ms that the settings allow (max_ms)",
+                self.max_ms
+            ));
+        }
+        Ok(())
+    }
+
     fn entity(&self, id: usize) -> Result<&Entity, String> {
         self.map
             .get(&id)
@@ -1475,6 +1497,49 @@ pub fn read_step_exact(text: &str, limits: &StepLimits) -> Result<Vec<Option<Exa
 
 type Solid = (Body, Option<ExactSolid>);
 
+/// Refuses a file whose solids name more faces than the limit, counting a face each time a solid
+/// names it. A solid or a shell that names none counts as one, so the work stays within the limit.
+fn check_faces(map: &BTreeMap<usize, Entity>, solids: &[usize], most: usize) -> Result<(), String> {
+    fn list(arg: Option<&Arg>) -> &[Arg] {
+        match arg {
+            Some(Arg::List(v)) => v,
+            _ => &[],
+        }
+    }
+    let faces_of = |shell: Option<&Arg>| {
+        let entity = |a: Option<&Arg>| match a {
+            Some(Arg::Ref(r)) => map.get(r),
+            _ => None,
+        };
+        let mut e = entity(shell);
+        if let Some(oriented) = e.filter(|e| e.name == "ORIENTED_CLOSED_SHELL") {
+            e = entity(oriented.args.get(2));
+        }
+        e.map_or(0, |e| list(e.args.get(1)).len()).max(1)
+    };
+    let mut total = 0usize;
+    for id in solids {
+        let Some(e) = map.get(id) else {
+            continue;
+        };
+        total = total.saturating_add(faces_of(e.args.get(1)));
+        if e.name == "BREP_WITH_VOIDS" {
+            for void in list(e.args.get(2)) {
+                total = total.saturating_add(faces_of(Some(void)));
+                if total > most {
+                    break;
+                }
+            }
+        }
+        if total > most {
+            return Err(format!(
+                "the file has more than the {most} faces that the settings allow"
+            ));
+        }
+    }
+    Ok(())
+}
+
 fn read_all(text: &str, limits: &StepLimits) -> Result<(Vec<Solid>, StepNotes), String> {
     if text.len() > limits.max_bytes {
         return Err(format!(
@@ -1526,9 +1591,12 @@ fn read_all(text: &str, limits: &StepLimits) -> Result<(Vec<Solid>, StepNotes), 
     }
     let mut bodies: Vec<Solid> = Vec::new();
     let (mut faces_seen, mut triangles_left) = (0usize, limits.max_triangles);
-    let step_names = names::solid_names(&reader, &solids);
+    // before the names, whose cost grows with the solids and the faces each one names
+    check_faces(&map, &solids, limits.max_faces)?;
+    let step_names = names::solid_names(&reader, &solids)?;
     let painted = style::face_colours(&map);
     let mapped = limits.place.then(|| mapped::Mapped::new(&reader));
+    let mut mapped_bytes = 0usize;
     for (id, mut step_names) in solids.iter().copied().zip(step_names) {
         let e = &map[&id];
         *reader.round.borrow_mut() = None;
@@ -1537,7 +1605,15 @@ fn read_all(text: &str, limits: &StepLimits) -> Result<(Vec<Solid>, StepNotes), 
             .as_ref()
             .filter(|_| step_names.occurrences.is_empty())
         {
+            reader.in_time()?;
             for place in mapped.places(id) {
+                mapped_bytes = mapped_bytes.saturating_add(place.path.len());
+                if mapped_bytes > names::MAX_PATH_BYTES {
+                    return Err(format!(
+                        "the paths of the mapped items are longer than the {} MiB that the settings allow",
+                        names::MAX_PATH_BYTES / (1024 * 1024)
+                    ));
+                }
                 step_names.occurrences.push(place.path);
                 step_names.placements.push(place.motion);
                 step_names.placement_colours.push(place.colour);
