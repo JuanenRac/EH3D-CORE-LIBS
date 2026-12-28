@@ -199,3 +199,37 @@ fn the_width_of_a_v_bit_grows_with_the_depth() {
     assert_eq!(v_bit_width(-0.1, 30.0, 0.2), None);
     assert_eq!(v_bit_width(0.1, 30.0, f64::NAN), None);
 }
+
+#[test]
+fn the_programs_for_linuxcnc_and_marlin_are_read_back() {
+    for (rules, dialect) in [
+        (PostRules::linuxcnc(), Dialect::PlanetCnc),
+        (PostRules::marlin(), Dialect::Marlin),
+    ] {
+        let text = post(&sample(), &rules).expect("written");
+        let trace = interpret(&parse(&text, dialect));
+        assert!(
+            trace.diagnostics.is_empty(),
+            "{}: {:?}\n{text}",
+            rules.name,
+            trace.diagnostics
+        );
+        assert!((trace.max.x - 15.0).abs() < 0.0035, "{}", rules.name);
+        let cut = 5.1 + 10.0 + 5.0 * std::f64::consts::PI;
+        assert!(
+            (trace.cutting_length_mm - cut).abs() < 0.01,
+            "{}",
+            rules.name
+        );
+    }
+    let marlin = post(&sample(), &PostRules::marlin()).expect("written");
+    assert!(marlin.contains("G4 P1500\n") && !marlin.contains("G3 "));
+    let change = path(vec![Op::ToolChange { number: 3 }]);
+    assert!(post(&change, &PostRules::linuxcnc())
+        .expect("written")
+        .contains("T3 M6\n"));
+    assert_eq!(
+        post(&change, &PostRules::marlin()).unwrap_err().code,
+        codes::POST_RULE_MISSING
+    );
+}

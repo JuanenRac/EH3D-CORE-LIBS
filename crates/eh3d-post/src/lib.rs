@@ -9,7 +9,8 @@
 //! list of `key = value` lines and never as a script; [`post`] puts the two together into G-code, or says why it cannot. Nothing is guessed: an
 //! operation with no rule, a value that is not finite or a line too long for the controller refuses the whole program.
 //!
-//! One set of rules is built in, [`PostRules::grbl`] (GRBL and the firmwares that take the same programs). Nothing here was run on a machine.
+//! Three sets of rules are built in: [`PostRules::grbl`] (GRBL and the firmwares that take the same programs), [`PostRules::linuxcnc`] and
+//! [`PostRules::marlin`]. Nothing here was run on a machine.
 
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
@@ -17,7 +18,9 @@
 mod rules;
 
 pub use eh3d_parser_common::codes;
-pub use rules::{ArcStyle, CommentStyle, DwellUnit, PostRules, GRBL_RULES};
+pub use rules::{
+    ArcStyle, CommentStyle, DwellUnit, PostRules, GRBL_RULES, LINUXCNC_RULES, MARLIN_RULES,
+};
 
 use eh3d_parser_gcode::emit::number;
 

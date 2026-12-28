@@ -4,8 +4,8 @@ Good ideas that are not in the current version. Writing them here keeps anybody 
 
 | Idea | Why not yet | Revisit when |
 |---|---|---|
-| The canned cycles other than `G81`, `G82` and `G83` in G-code | They repeat or change moves in ways the controllers do not agree on; they are reported as unsupported today | a rule for them is agreed and a test compares the trace with a known program |
-| Post-processor families other than GRBL (Klipper, LinuxCNC, Marlin and others), canned cycles, probing and maps in `eh3d-post` | Their rules have to come from their documentation and be compared with a controller | a set of rules with a test against a known program, and a bench run |
+| The canned cycles `G74`, `G76`, `G87` and `G88` in G-code | They repeat or change moves in ways the controllers do not agree on; they are reported as unsupported today | a rule for them is agreed and a test compares the trace with a known program |
+| Post-processor families other than GRBL, LinuxCNC and Marlin (Klipper and others), canned cycles, probing and maps in `eh3d-post` | Their rules have to come from their documentation and be compared with a controller | a set of rules with a test against a known program, and a bench run |
 | Interference between moves that are not neighbours in `interpret_compensated` | Only the corner between one move and the next is looked at | a test with a slot narrower than the tool is refused |
 | Moving the other Gerber and Excellon readers to these | Two pairs of readers stay and two differential tests keep them in agreement; moving needs the corpus of boards to pass on both | the corpus passes on the reader that would be replaced |
 | A reader that repairs a damaged file | A damaged file is reported with its line and read as far as it can be; repairing it would guess | a person asks for a repair that a test can show to be exact |

@@ -4,6 +4,16 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- **A straight fill of closed shapes (`eh3d-geometry`, `fill::straight_fill`):** the one that two programs of the suite carry each, in millimetres or on whole units, with limits on work and cuts. The programs have not been moved to it.
+- **The canned cycles `G73`, `G84`, `G85`, `G86` and `G89` (`eh3d-parser-gcode`), only with the new `interpret_with_more_cycles`:** every other function reads them as before. `G87` and `G88` stay unsupported. Not run on a machine.
+- **Built-in post-processor rules for LinuxCNC and Marlin (`eh3d-post`),** written from their public documentation and read back by the reader of the suite, not run on a controller. GRBL is unchanged.
+
+### Changed
+
+- **The reader of Marlin takes `M3 I`, `M4 I` and `M5 I` (`eh3d-parser-gcode`):** the `I` with no number, which was the error `word-number-invalid`, is now a flag with no notice, so a laser program in inline mode is read as clean. Other dialects and other lines are read as before.
+
 ## [0.2.3] - Readers refuse a Gerber file without units and keep them for drill files without header
 
 ### Changed
