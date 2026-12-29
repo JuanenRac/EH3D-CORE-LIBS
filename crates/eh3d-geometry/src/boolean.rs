@@ -16,6 +16,10 @@
 //!   one region must not cross each other or themselves; they may touch.
 //! * Rings that are no wider than one grid step on average (slivers that the rounding leaves where two edges were meant
 //!   to coincide) are dropped.
+//! * An input ring whose signed area is zero is dropped too, without an error. This includes a ring that crosses
+//!   itself into two lobes of the same area (a figure of eight): the lobes turn opposite ways and cancel. A crossing
+//!   ring is not valid input and it is **not** detected: with lobes of different areas the result follows the even-odd
+//!   rule or is refused with [`BooleanError::Unjoinable`]. A caller that reads rings from files has to check them.
 //! * The result is a region whose rings do not cross, with the outer rings counterclockwise and the holes
 //!   clockwise (the filled side is always on the left), the corners that lie on a straight line removed, and the
 //!   rings in an order that depends only on their points (the smallest point first), so the same input always gives
@@ -175,7 +179,8 @@ fn prepare(region: &Region, anchor: Pt, grid: f64) -> Result<Vec<Vec<IPt>>, Bool
             rings.push(pts);
         }
     }
-    // the depth of each ring decides the way it turns
+    // the depth of each ring decides the way it turns; a ring whose box does not hold the probe cannot hold the ring
+    let boxes: Vec<[i64; 4]> = rings.iter().map(|r| ring_box(r)).collect();
     let depths: Vec<usize> = rings
         .iter()
         .enumerate()
@@ -184,7 +189,11 @@ fn prepare(region: &Region, anchor: Pt, grid: f64) -> Result<Vec<Vec<IPt>>, Bool
             rings
                 .iter()
                 .enumerate()
-                .filter(|(j, other)| *j != i && inside2(std::slice::from_ref(*other), probe))
+                .filter(|(j, other)| {
+                    *j != i
+                        && in_box(boxes[*j], probe)
+                        && inside2(std::slice::from_ref(*other), probe)
+                })
                 .count()
         })
         .collect();
@@ -195,6 +204,118 @@ fn prepare(region: &Region, anchor: Pt, grid: f64) -> Result<Vec<Vec<IPt>>, Bool
         }
     }
     Ok(rings)
+}
+
+/// The box `[min x, min y, max x, max y]` of a ring that has points.
+fn ring_box(ring: &[IPt]) -> [i64; 4] {
+    ring.iter()
+        .fold([i64::MAX, i64::MAX, i64::MIN, i64::MIN], |b, p| {
+            [b[0].min(p.0), b[1].min(p.1), b[2].max(p.0), b[3].max(p.1)]
+        })
+}
+
+/// Whether a point in doubled coordinates is in a box.
+fn in_box(b: [i64; 4], m: IPt) -> bool {
+    m.0 >= b[0] * 2 && m.1 >= b[1] * 2 && m.0 <= b[2] * 2 && m.1 <= b[3] * 2
+}
+
+/// Segments sorted into horizontal strips, so that a ray along x only looks at the segments near its height.
+struct Strips {
+    segs: Vec<(IPt, IPt, i32)>,
+    low: i64,
+    height: i64,
+    strips: Vec<Vec<usize>>,
+}
+
+impl Strips {
+    /// Segments `(from, to, weight)` on the grid.
+    fn new(segs: Vec<(IPt, IPt, i32)>) -> Strips {
+        let (mut low, mut high) = (i64::MAX, i64::MIN);
+        let (mut total, mut count) = (0i128, 0i128);
+        for (a, b, _) in &segs {
+            // a horizontal segment never crosses a ray along x
+            if a.1 != b.1 {
+                low = low.min(a.1.min(b.1));
+                high = high.max(a.1.max(b.1));
+                total += i128::from((b.1 - a.1).abs());
+                count += 1;
+            }
+        }
+        if count == 0 {
+            return Strips {
+                segs,
+                low: 0,
+                height: 1,
+                strips: Vec::new(),
+            };
+        }
+        // as many strips as keep the entries near twice the segments
+        let range = (high - low).max(1);
+        let wanted = (count * i128::from(range) / total.max(1)).clamp(1, 4096) as i64;
+        let height = range / wanted + 1;
+        let mut strips = vec![Vec::new(); (range / height) as usize + 1];
+        for (i, (a, b, _)) in segs.iter().enumerate() {
+            if a.1 == b.1 {
+                continue;
+            }
+            let first = ((a.1.min(b.1) - low) / height) as usize;
+            let last = ((a.1.max(b.1) - low) / height) as usize;
+            for strip in &mut strips[first..=last] {
+                strip.push(i);
+            }
+        }
+        Strips {
+            segs,
+            low,
+            height,
+            strips,
+        }
+    }
+
+    /// The winding number just above the point `m` (doubled coordinates) and, on a segment that is not horizontal,
+    /// just to the right of it: the weights of the segments the ray to +x crosses, upward ones added and downward
+    /// ones taken away. The segment `skip` is left out.
+    fn winding(&self, m: IPt, skip: usize) -> i32 {
+        let y = m.1.div_euclid(2);
+        if y < self.low {
+            return 0;
+        }
+        let Some(strip) = self.strips.get(((y - self.low) / self.height) as usize) else {
+            return 0;
+        };
+        let mut sum = 0;
+        for &i in strip {
+            if i == skip {
+                continue;
+            }
+            let (from, to, weight) = self.segs[i];
+            let a = (from.0 * 2, from.1 * 2);
+            let b = (to.0 * 2, to.1 * 2);
+            if (a.1 > m.1) != (b.1 > m.1) {
+                let c = cross(a, b, m);
+                let upward = b.1 > a.1;
+                if c != 0 && (c > 0) == upward {
+                    sum += if upward { weight } else { -weight };
+                }
+            }
+        }
+        sum
+    }
+
+    /// The edges of some rings.
+    fn of_rings(rings: &[Vec<IPt>]) -> Strips {
+        Strips::new(
+            rings
+                .iter()
+                .flat_map(|r| (0..r.len()).map(move |i| (r[i], r[(i + 1) % r.len()], 1)))
+                .collect(),
+        )
+    }
+
+    /// The same answer as [`inside2`]: the even-odd rule.
+    fn inside(&self, m: IPt) -> bool {
+        self.winding(m, usize::MAX) % 2 != 0
+    }
 }
 
 /// A point (in doubled coordinates) just inside a ring, from the middle of its longest edge nudged to the left, used
@@ -290,12 +411,7 @@ fn split_points(s: &Seg, t: &Seg, out_s: &mut Vec<IPt>, out_t: &mut Vec<IPt>) {
 
 /// Each corner and cut point mapped to the smallest point of the group of points that touch (one grid step apart
 /// in either direction, counting steps of a chain).
-fn cluster_map(segs: &[Seg], cuts: &[Vec<IPt>]) -> BTreeMap<IPt, IPt> {
-    let mut pts: Vec<IPt> = segs
-        .iter()
-        .flat_map(|s| [s.a, s.b])
-        .chain(cuts.iter().flatten().copied())
-        .collect();
+fn cluster_map(mut pts: Vec<IPt>) -> BTreeMap<IPt, IPt> {
     pts.sort_unstable();
     pts.dedup();
     let index: BTreeMap<IPt, usize> = pts.iter().enumerate().map(|(i, p)| (*p, i)).collect();
@@ -441,7 +557,12 @@ pub fn combine(
     let mut pieces: BTreeMap<(IPt, IPt), Entry> = BTreeMap::new();
     // points that are one grid step apart are the same point: every corner and every cut is moved to the
     // smallest point of its cluster, so two edges that meet near a point meet at exactly one point
-    let snapped = cluster_map(&segs, &cuts);
+    let snapped = cluster_map(
+        segs.iter()
+            .flat_map(|s| [s.a, s.b])
+            .chain(cuts.iter().flatten().copied())
+            .collect(),
+    );
     for (i, s) in segs.iter().enumerate() {
         let (a, b) = (snapped[&s.a], snapped[&s.b]);
         if a == b {
@@ -466,6 +587,7 @@ pub fn combine(
         }
     }
     // keep or drop each piece
+    let (in_ra, in_rb) = (Strips::of_rings(&ra), Strips::of_rings(&rb));
     let mut kept: Vec<(IPt, IPt)> = Vec::new();
     for ((p, q), e) in &pieces {
         let (da, db) = (e.net[0].signum(), e.net[1].signum());
@@ -482,7 +604,7 @@ pub fn combine(
                 }
             }
             (true, false) => {
-                let in_b = inside2(&rb, mid);
+                let in_b = in_rb.inside(mid);
                 match op {
                     Operation::Union | Operation::Difference => {
                         direction = da;
@@ -499,7 +621,7 @@ pub fn combine(
                 }
             }
             (false, true) => {
-                let in_a = inside2(&ra, mid);
+                let in_a = in_ra.inside(mid);
                 match op {
                     Operation::Union => {
                         direction = db;
@@ -661,6 +783,333 @@ fn drop_straight(mut ring: Vec<IPt>) -> Vec<IPt> {
         if !removed {
             return ring;
         }
+    }
+}
+
+/// The rings of a region with whether each has an area on the grid. A ring with an area comes back turned so the
+/// filled side is on its left (outer rings counterclockwise, holes clockwise); repeated points are removed and the
+/// points are not moved to the grid. A ring without area (fewer than three points, all on a line, or lobes that
+/// cancel) comes back as it is.
+///
+/// The depth of a ring is asked at the middle of an edge that lies on no other ring, so rings that share an edge
+/// are turned the right way.
+pub(crate) fn oriented(
+    region: &Region,
+    options: &BooleanOptions,
+) -> Result<Vec<(Vec<Pt>, bool)>, BooleanError> {
+    if options.grid.is_nan() || options.grid <= 0.0 || !options.grid.is_finite() {
+        return Err(BooleanError::BadGrid);
+    }
+    let all: Vec<Pt> = region.rings.iter().flatten().copied().collect();
+    let anchor = anchor_of(&all)?;
+    let mut rings: Vec<(Vec<Pt>, Vec<IPt>, bool)> = Vec::new();
+    let mut edges = 0usize;
+    for ring in &region.rings {
+        let mut pts: Vec<Pt> = Vec::with_capacity(ring.len());
+        let mut grid: Vec<IPt> = Vec::with_capacity(ring.len());
+        for p in ring {
+            let q = to_grid(*p, anchor, options.grid)?;
+            if pts.last() != Some(p) {
+                pts.push(*p);
+            }
+            if grid.last() != Some(&q) {
+                grid.push(q);
+            }
+        }
+        while pts.len() > 1 && pts.first() == pts.last() {
+            pts.pop();
+        }
+        while grid.len() > 1 && grid.first() == grid.last() {
+            grid.pop();
+        }
+        let solid = grid.len() >= 3 && ring_area2(&grid) != 0;
+        edges = edges.saturating_add(pts.len());
+        rings.push((pts, grid, solid));
+    }
+    if edges > options.max_edges {
+        return Err(BooleanError::TooComplex);
+    }
+    let boxes: Vec<[i64; 4]> = rings.iter().map(|r| ring_box(&r.1)).collect();
+    let on_ring = |ring: &[IPt], m: IPt| {
+        (0..ring.len()).any(|i| {
+            let (p, q) = (ring[i], ring[(i + 1) % ring.len()]);
+            let a = (p.0 * 2, p.1 * 2);
+            let b = (q.0 * 2, q.1 * 2);
+            cross(a, b, m) == 0
+                && m.0 >= a.0.min(b.0)
+                && m.0 <= a.0.max(b.0)
+                && m.1 >= a.1.min(b.1)
+                && m.1 <= a.1.max(b.1)
+        })
+    };
+    let mut reverse = vec![false; rings.len()];
+    for (i, (_, ring, solid)) in rings.iter().enumerate() {
+        if !solid {
+            continue;
+        }
+        let mut depth = 0usize;
+        for k in 0..ring.len() {
+            let (a, b) = (ring[k], ring[(k + 1) % ring.len()]);
+            let probe = (a.0 + b.0, a.1 + b.1);
+            let mut clear = true;
+            let mut holders = 0usize;
+            for (j, (_, other, other_solid)) in rings.iter().enumerate() {
+                if j == i || !other_solid || !in_box(boxes[j], probe) {
+                    continue;
+                }
+                if on_ring(other, probe) {
+                    clear = false;
+                    break;
+                }
+                if inside2(std::slice::from_ref(other), probe) {
+                    holders += 1;
+                }
+            }
+            if clear {
+                depth = holders;
+                break;
+            }
+        }
+        reverse[i] = (ring_area2(ring) > 0) != (depth % 2 == 0);
+    }
+    Ok(rings
+        .into_iter()
+        .zip(reverse)
+        .map(|((mut pts, _, solid), turn)| {
+            if turn {
+                pts.reverse();
+            }
+            (pts, solid)
+        })
+        .collect())
+}
+
+/// The middle of the box of some points, the point the grid is laid round.
+fn anchor_of(points: &[Pt]) -> Result<Pt, BooleanError> {
+    match crate::polygon::bounds(points) {
+        Some(bx) if bx.iter().all(|v| v.is_finite()) => {
+            Ok(((bx[0] + bx[2]) / 2.0, (bx[1] + bx[3]) / 2.0))
+        }
+        Some(_) => Err(BooleanError::OutOfRange),
+        None => Ok((0.0, 0.0)),
+    }
+}
+
+/// A piece of an arrangement: from the smaller point to the larger one, what it adds to the winding number on its
+/// left (negative when the edges run the other way) and whether it changed in the last round.
+#[derive(Clone, Copy)]
+struct Piece {
+    a: IPt,
+    b: IPt,
+    weight: i32,
+    changed: bool,
+}
+
+/// The same pieces once each, their weights added; the ones that cancel are dropped.
+fn merged(mut pieces: Vec<Piece>) -> Vec<Piece> {
+    pieces.sort_unstable_by_key(|p| (p.a, p.b));
+    let mut out: Vec<Piece> = Vec::with_capacity(pieces.len());
+    for p in pieces {
+        match out.last_mut() {
+            Some(last) if last.a == p.a && last.b == p.b => {
+                last.weight += p.weight;
+                last.changed |= p.changed;
+            }
+            _ => out.push(p),
+        }
+    }
+    out.retain(|p| p.weight != 0);
+    out
+}
+
+fn piece(p: IPt, q: IPt, weight: i32, changed: bool) -> Piece {
+    if p < q {
+        Piece {
+            a: p,
+            b: q,
+            weight,
+            changed,
+        }
+    } else {
+        Piece {
+            a: q,
+            b: p,
+            weight: -weight,
+            changed,
+        }
+    }
+}
+
+/// The most rounds of cutting before the pieces are given up as not settling.
+const MAX_ROUNDS: usize = 32;
+
+/// Cuts the pieces until none crosses, touches or passes within a grid step of a corner of another. The points a
+/// cut makes are moved to the grid, which can make new meetings, so it goes on until a round changes nothing. A
+/// pair of pieces that did not change in the round before is not looked at again.
+fn arrange(mut pieces: Vec<Piece>, max_pieces: usize) -> Result<Vec<Piece>, BooleanError> {
+    for _ in 0..MAX_ROUNDS {
+        let segs: Vec<Seg> = pieces
+            .iter()
+            .map(|p| Seg {
+                a: p.a,
+                b: p.b,
+                source: 0,
+            })
+            .collect();
+        let mut cuts: Vec<Vec<IPt>> = vec![Vec::new(); segs.len()];
+        let mut found = 0usize;
+        let mut order: Vec<usize> = (0..segs.len()).collect();
+        order.sort_by_key(|&i| segs[i].a.0);
+        let (mut ci, mut cj) = (Vec::new(), Vec::new());
+        for (k, &i) in order.iter().enumerate() {
+            let si = segs[i];
+            let max_x = si.b.0;
+            let (min_y, max_y) = (si.a.1.min(si.b.1), si.a.1.max(si.b.1));
+            for &j in &order[k + 1..] {
+                let sj = segs[j];
+                if sj.a.0 > max_x {
+                    break;
+                }
+                if !(pieces[i].changed || pieces[j].changed)
+                    || sj.a.1.min(sj.b.1) > max_y
+                    || sj.a.1.max(sj.b.1) < min_y
+                {
+                    continue;
+                }
+                split_points(&si, &sj, &mut ci, &mut cj);
+                found += ci.len() + cj.len();
+                cuts[i].append(&mut ci);
+                cuts[j].append(&mut cj);
+            }
+            if found > max_pieces {
+                return Err(BooleanError::TooComplex);
+            }
+        }
+        // snap rounding, as in `combine`: a corner within one grid step of a piece cuts it
+        let mut corners: Vec<(IPt, bool)> = pieces
+            .iter()
+            .flat_map(|p| [(p.a, p.changed), (p.b, p.changed)])
+            .collect();
+        corners.sort_unstable();
+        // of the two entries of a point the changed one is kept
+        corners.reverse();
+        corners.dedup_by_key(|c| c.0);
+        corners.reverse();
+        for (i, s) in segs.iter().enumerate() {
+            let (lo, hi) = (s.a.0 - 1, s.b.0 + 1);
+            let (ylo, yhi) = (s.a.1.min(s.b.1) - 1, s.a.1.max(s.b.1) + 1);
+            let (dx, dy) = (i128::from(s.b.0 - s.a.0), i128::from(s.b.1 - s.a.1));
+            let len2 = dx * dx + dy * dy;
+            let first = corners.partition_point(|c| (c.0).0 < lo);
+            for &(v, changed) in &corners[first..] {
+                if v.0 > hi {
+                    break;
+                }
+                if !(changed || pieces[i].changed) || v.1 < ylo || v.1 > yhi || v == s.a || v == s.b
+                {
+                    continue;
+                }
+                let c = cross(s.a, s.b, v).abs();
+                let along = dx * i128::from(v.0 - s.a.0) + dy * i128::from(v.1 - s.a.1);
+                if c <= dx.abs() + dy.abs() && along > 0 && along < len2 {
+                    cuts[i].push(v);
+                    found += 1;
+                }
+            }
+            if found > max_pieces {
+                return Err(BooleanError::TooComplex);
+            }
+        }
+        let snapped = cluster_map(
+            segs.iter()
+                .flat_map(|s| [s.a, s.b])
+                .chain(cuts.iter().flatten().copied())
+                .collect(),
+        );
+        let mut next: Vec<Piece> = Vec::with_capacity(pieces.len() + found);
+        let mut any = false;
+        for (i, p) in pieces.iter().enumerate() {
+            let (a, b) = (snapped[&p.a], snapped[&p.b]);
+            let mut points: Vec<IPt> = std::mem::take(&mut cuts[i])
+                .into_iter()
+                .map(|q| snapped[&q])
+                .filter(|q| *q != a && *q != b)
+                .collect();
+            let changed = a != p.a || b != p.b || !points.is_empty();
+            any |= changed;
+            if a == b {
+                continue;
+            }
+            sort_along(a, b, &mut points);
+            let mut from = a;
+            for to in points.into_iter().chain(std::iter::once(b)) {
+                if to != from {
+                    next.push(piece(from, to, p.weight, changed));
+                    from = to;
+                }
+            }
+        }
+        pieces = merged(next);
+        if pieces.len() > max_pieces {
+            return Err(BooleanError::TooComplex);
+        }
+        if !any {
+            return Ok(pieces);
+        }
+    }
+    Err(BooleanError::Unjoinable)
+}
+
+/// The region of the points round which the closed rings turn a positive number of times. The rings may cross each
+/// other and themselves. All of them are handled at once, so no point is rounded to the grid twice. More than
+/// `max_pieces` cuts or pieces is refused with [`BooleanError::TooComplex`].
+pub(crate) fn fill_positive(
+    rings: &[Vec<Pt>],
+    grid: f64,
+    max_pieces: usize,
+) -> Result<Region, BooleanError> {
+    if grid.is_nan() || grid <= 0.0 || !grid.is_finite() {
+        return Err(BooleanError::BadGrid);
+    }
+    let all: Vec<Pt> = rings.iter().flatten().copied().collect();
+    let anchor = anchor_of(&all)?;
+    let mut pieces = Vec::with_capacity(all.len());
+    for ring in rings {
+        let mut pts: Vec<IPt> = Vec::with_capacity(ring.len());
+        for p in ring {
+            let q = to_grid(*p, anchor, grid)?;
+            if pts.last() != Some(&q) {
+                pts.push(q);
+            }
+        }
+        for i in 0..pts.len() {
+            let (p, q) = (pts[i], pts[(i + 1) % pts.len()]);
+            if p != q {
+                pieces.push(piece(p, q, 1, true));
+            }
+        }
+    }
+    let pieces = arrange(merged(pieces), max_pieces)?;
+    let strips = Strips::new(pieces.iter().map(|p| (p.a, p.b, p.weight)).collect());
+    let mut kept: Vec<(IPt, IPt)> = Vec::new();
+    for (i, p) in pieces.iter().enumerate() {
+        let beside = strips.winding((p.a.0 + p.b.0, p.a.1 + p.b.1), i);
+        // `beside` is the winding right of a piece that goes up, left of one that goes down and above a horizontal
+        // one, which is its left
+        let (left, right) = if p.b.1 > p.a.1 {
+            (beside + p.weight, beside)
+        } else {
+            (beside, beside - p.weight)
+        };
+        if (left > 0) != (right > 0) {
+            kept.push(if left > 0 { (p.a, p.b) } else { (p.b, p.a) });
+        }
+    }
+    let done = stitch(kept, anchor, grid);
+    if done.dropped_edges == 0 {
+        Ok(done.region)
+    } else {
+        Err(BooleanError::Unjoinable)
     }
 }
 
@@ -859,6 +1308,52 @@ mod tests {
         assert!(near(difference(&a, &empty, &opts()).unwrap().area(), 9.0));
         assert!(difference(&empty, &a, &opts()).unwrap().is_empty());
         assert!(union(&empty, &empty, &opts()).unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_figure_of_eight_with_equal_lobes_is_dropped_as_a_ring_of_no_area() {
+        // not valid input: the two lobes cancel in the signed area, so the ring counts as empty and nothing is said
+        let eight = Region::from_ring(vec![(0.0, 0.0), (10.0, 10.0), (10.0, 0.0), (0.0, 10.0)]);
+        assert_eq!(crate::polygon::signed_area(&eight.rings[0]), 0.0);
+        let square = Region::rectangle(2.0, 2.0, 8.0, 8.0);
+        assert!(near(union(&eight, &square, &opts()).unwrap().area(), 36.0));
+        assert!(intersection(&eight, &square, &opts()).unwrap().is_empty());
+        assert!(difference(&eight, &square, &opts()).unwrap().is_empty());
+    }
+
+    #[test]
+    fn the_positive_fill_is_the_union_of_counterclockwise_rings_and_bounded() {
+        let a = Region::rectangle(0.0, 0.0, 4.0, 4.0);
+        let b = Region::rectangle(2.0, 2.0, 6.0, 6.0);
+        let mut rings = vec![a.rings[0].clone(), b.rings[0].clone()];
+        let both = fill_positive(&rings, 1e-6, 1000).unwrap();
+        assert_eq!(both, union(&a, &b, &opts()).unwrap());
+        // the same ring twice is the same ring
+        rings.push(a.rings[0].clone());
+        assert_eq!(fill_positive(&rings, 1e-6, 1000).unwrap(), both);
+        // a clockwise ring takes away
+        rings.truncate(1);
+        rings.push(b.rings[0].iter().rev().copied().collect());
+        let less = fill_positive(&rings, 1e-6, 1000).unwrap();
+        assert_eq!(less, difference(&a, &b, &opts()).unwrap());
+        assert_eq!(
+            fill_positive(&rings, 1e-6, 3),
+            Err(BooleanError::TooComplex)
+        );
+    }
+
+    #[test]
+    fn rings_that_share_an_edge_are_turned_the_same_way() {
+        let two = Region {
+            rings: vec![
+                vec![(0.0, 0.0), (2.0, 0.0), (2.0, 4.0), (0.0, 4.0)],
+                vec![(2.0, 0.0), (4.0, 0.0), (4.0, 4.0), (2.0, 4.0)],
+            ],
+        };
+        for (ring, solid) in oriented(&two, &opts()).unwrap() {
+            assert!(solid);
+            assert!(crate::polygon::signed_area(&ring) > 0.0, "{ring:?}");
+        }
     }
 
     #[test]
