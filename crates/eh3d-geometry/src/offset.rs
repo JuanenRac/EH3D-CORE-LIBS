@@ -6,10 +6,14 @@
 //! Offsets of regions and thick lines, with a tolerance.
 //!
 //! [`offset`] moves every edge of a region outward by a distance (inward when the distance is negative). It is the
-//! union (or the difference) of the region with the **band** of points within the distance of its boundary. The band
-//! is made of a rectangle on each edge and a wedge of a circle at each corner that turns away from the side being
-//! grown, and the union and the difference are the exact ones of [`crate::boolean`], so holes are handled: a hole
-//! shrinks when the region grows, and may close.
+//! union (or the difference) of the region with the **band** of points within the distance of its boundary. Each
+//! ring gives one contour on the side it moves to (the edges moved sideways, an arc of a circle at each corner that
+//! turns away from that side), and the region is where all the contours together turn a positive number of times,
+//! found in one pass with the exact arithmetic of [`crate::boolean`], so holes are handled: a hole shrinks when the
+//! region grows, and may close. As in the booleans, the rings of the input must not cross each other or themselves.
+//!
+//! The work is bounded: more than 4 times [`BooleanOptions::max_edges`] points of contour, or 16 times that number of
+//! pieces after cutting them, is refused with [`BooleanError::TooComplex`].
 //!
 //! # Corners
 //!
@@ -24,7 +28,7 @@
 //! `tolerance`, and the polygon is always on the inside of the true circle. The same tolerance is the grid of the
 //! booleans when it is smaller than the grid of the options.
 
-use crate::boolean::{difference, union, union_all, BooleanError, BooleanOptions};
+use crate::boolean::{difference, fill_positive, oriented, union, BooleanError, BooleanOptions};
 use crate::polygon::{Pt, Region};
 
 /// How an offset is drawn.
@@ -84,94 +88,102 @@ fn step_angle(radius: f64, tolerance: f64) -> f64 {
         2.0 * (1.0 - tolerance / radius).acos()
     }
 }
-
-/// A rectangle round an edge, `distance` to each side.
-fn edge_rectangle(p: Pt, q: Pt, distance: f64) -> Option<Region> {
-    let (dx, dy) = (q.0 - p.0, q.1 - p.1);
-    let len = dx.hypot(dy);
-    if len == 0.0 || !len.is_finite() {
-        return None;
+/// The points of a ring or a polyline without the ones that repeat the one before (and, closed, the first one at the
+/// end).
+fn without_repeats(points: &[Pt], closed: bool) -> Vec<Pt> {
+    let mut pts: Vec<Pt> = Vec::with_capacity(points.len());
+    for p in points {
+        if pts.last() != Some(p) {
+            pts.push(*p);
+        }
     }
-    let (nx, ny) = (-dy / len * distance, dx / len * distance);
-    Some(Region::from_ring(vec![
-        (p.0 + nx, p.1 + ny),
-        (q.0 + nx, q.1 + ny),
-        (q.0 - nx, q.1 - ny),
-        (p.0 - nx, p.1 - ny),
-    ]))
+    while closed && pts.len() > 1 && pts.first() == pts.last() {
+        pts.pop();
+    }
+    pts
 }
 
-/// The wedge of a circle at a corner `v` between the way in `d1` and the way out `d2`, on the side the path turns
-/// away from, or `None` when the path does not turn enough to leave a gap.
-fn corner_wedge(v: Pt, d1: Pt, d2: Pt, distance: f64, step: f64) -> Option<Region> {
-    let a1 = d1.1.atan2(d1.0);
-    let a2 = d2.1.atan2(d2.0);
-    let mut sweep = a2 - a1;
-    while sweep > std::f64::consts::PI {
-        sweep -= std::f64::consts::TAU;
+/// The contour swept at `distance` on one side of a closed chain of points: to the right of the way when the
+/// distance is positive, to the left when negative. Every edge is moved sideways; where the chain turns away from
+/// that side the two moved edges are joined by an arc, and elsewhere through the corner itself. Added to the chain,
+/// it is exactly the sum of the half rectangle of each edge and of the wedge of each arc, so the number of times it
+/// turns round a point says how many of them cover it: the contour may cross itself. `blunt` are the corners that
+/// get no arc (the ends of an open line, which get a disc). Refused when it passes `limit` points.
+fn side_contour(
+    pts: &[Pt],
+    distance: f64,
+    step: f64,
+    blunt: &[usize],
+    limit: usize,
+) -> Result<Vec<Pt>, OffsetError> {
+    let n = pts.len();
+    let mut out = Vec::with_capacity(3 * n);
+    if n < 2 {
+        return Ok(out);
     }
-    while sweep < -std::f64::consts::PI {
-        sweep += std::f64::consts::TAU;
-    }
-    if sweep.abs() < 1e-9 {
-        return None;
-    }
-    // the normal on the side of the gap: the right of the way in when turning left, the left when turning right
-    let start = if sweep > 0.0 {
-        a1 - std::f64::consts::FRAC_PI_2
-    } else {
-        a1 + std::f64::consts::FRAC_PI_2
-    };
-    let sides = (sweep.abs() / step).ceil().max(1.0) as usize;
-    let mut ring = vec![v];
-    for i in 0..=sides {
-        let a = start + sweep * i as f64 / sides as f64;
-        ring.push((v.0 + distance * a.cos(), v.1 + distance * a.sin()));
-    }
-    Some(Region::from_ring(ring))
-}
-
-/// The pieces whose union is the band of points within `distance` of the rings (closed) or of the polyline (open).
-fn band_pieces(paths: &[(&[Pt], bool)], distance: f64, step: f64) -> Vec<Region> {
-    let mut pieces = Vec::new();
-    for (points, closed) in paths {
-        let mut pts: Vec<Pt> = Vec::with_capacity(points.len());
-        for p in points.iter() {
-            if pts.last() != Some(p) {
-                pts.push(*p);
+    let r = distance.abs();
+    let side = distance.signum();
+    for i in 0..n {
+        let (a, v, b) = (pts[(i + n - 1) % n], pts[i], pts[(i + 1) % n]);
+        let a1 = (v.1 - a.1).atan2(v.0 - a.0);
+        let a2 = (b.1 - v.1).atan2(b.0 - v.0);
+        let mut sweep = a2 - a1;
+        while sweep > std::f64::consts::PI {
+            sweep -= std::f64::consts::TAU;
+        }
+        while sweep < -std::f64::consts::PI {
+            sweep += std::f64::consts::TAU;
+        }
+        // a way that turns back on itself is capped on the side that is asked
+        if sweep.abs() > std::f64::consts::PI - 1e-9 {
+            sweep = std::f64::consts::PI * side;
+        }
+        // the direction of the normal of the way in, on the asked side
+        let start = a1 - std::f64::consts::FRAC_PI_2 * side;
+        let at = |angle: f64| (v.0 + r * angle.cos(), v.1 + r * angle.sin());
+        let straight = sweep.abs() < 1e-9;
+        if !blunt.contains(&i) && !straight && sweep * side > 0.0 {
+            let sides = (sweep.abs() / step).ceil().max(1.0) as usize;
+            if out.len().saturating_add(sides) >= limit {
+                return Err(OffsetError::Boolean(BooleanError::TooComplex));
             }
-        }
-        if *closed {
-            while pts.len() > 1 && pts.first() == pts.last() {
-                pts.pop();
+            for k in 0..=sides {
+                out.push(at(start + sweep * k as f64 / sides as f64));
             }
-        }
-        let n = pts.len();
-        if n < 2 {
-            continue;
-        }
-        let edges = if *closed { n } else { n - 1 };
-        for i in 0..edges {
-            let (p, q) = (pts[i], pts[(i + 1) % n]);
-            if let Some(r) = edge_rectangle(p, q, distance) {
-                pieces.push(r);
-            }
-        }
-        let corners = if *closed {
-            0..n
         } else {
-            1..n.saturating_sub(1)
-        };
-        for i in corners {
-            let (a, v, b) = (pts[(i + n - 1) % n], pts[i], pts[(i + 1) % n]);
-            let d1 = (v.0 - a.0, v.1 - a.1);
-            let d2 = (b.0 - v.0, b.1 - v.1);
-            if let Some(w) = corner_wedge(v, d1, d2, distance, step) {
-                pieces.push(w);
+            out.push(at(start));
+            if blunt.contains(&i) || !straight {
+                out.push(v);
             }
+            out.push(at(a2 - std::f64::consts::FRAC_PI_2 * side));
+        }
+        if out.len() > limit {
+            return Err(OffsetError::Boolean(BooleanError::TooComplex));
         }
     }
-    pieces
+    Ok(out)
+}
+
+/// The most points of the contours of an offset, and the most pieces they are cut into, as multiples of
+/// [`BooleanOptions::max_edges`]: the bound of the work of an offset.
+const CONTOUR_FACTOR: usize = 4;
+const PIECE_FACTOR: usize = 16;
+
+/// The region the contours turn round.
+fn fill(contours: &[Vec<Pt>], options: &OffsetOptions) -> Result<Region, OffsetError> {
+    let limit = options.boolean.max_edges.saturating_mul(CONTOUR_FACTOR);
+    let mut total = 0usize;
+    for c in contours {
+        total = total.saturating_add(c.len());
+    }
+    if total > limit {
+        return Err(OffsetError::Boolean(BooleanError::TooComplex));
+    }
+    Ok(fill_positive(
+        contours,
+        options.boolean.grid,
+        options.boolean.max_edges.saturating_mul(PIECE_FACTOR),
+    )?)
 }
 
 fn check(distance: f64, options: &OffsetOptions) -> Result<(f64, f64), OffsetError> {
@@ -246,13 +258,20 @@ fn offset_once(
     if r == 0.0 || region.is_empty() {
         return Ok(union(region, &Region::new(), &options.boolean)?);
     }
-    let paths: Vec<(&[Pt], bool)> = region.rings.iter().map(|r| (r.as_slice(), true)).collect();
-    let band = union_all(&band_pieces(&paths, r, step), &options.boolean)?;
-    if distance > 0.0 {
-        Ok(union(region, &band, &options.boolean)?)
-    } else {
-        Ok(difference(region, &band, &options.boolean)?)
+    // one arrangement of all the contours: the region grows where any of them turns round, and shrinks because
+    // they turn the other way
+    let limit = options.boolean.max_edges.saturating_mul(CONTOUR_FACTOR);
+    let mut contours = Vec::new();
+    for (ring, solid) in oriented(region, &options.boolean)? {
+        let mut pts = without_repeats(&ring, true);
+        contours.push(side_contour(&pts, distance, step, &[], limit)?);
+        // a ring without area adds no region: the band is on both of its sides
+        if !solid {
+            pts.reverse();
+            contours.push(side_contour(&pts, distance, step, &[], limit)?);
+        }
     }
+    fill(&contours, options)
 }
 
 /// The region a line of a total `width` covers when it is drawn along `path` with round ends and round corners (the
@@ -277,26 +296,41 @@ fn stroke_once(
     if width < 0.0 || r == 0.0 || path.is_empty() {
         return Ok(Region::new());
     }
-    let mut pieces = band_pieces(&[(path, closed)], r, step);
-    if !closed {
+    let limit = options.boolean.max_edges.saturating_mul(CONTOUR_FACTOR);
+    let mut pts = without_repeats(path, closed);
+    let mut contours = Vec::new();
+    if closed {
+        // both sides of the ring
+        contours.push(side_contour(&pts, r, step, &[], limit)?);
+        pts.reverse();
+        contours.push(side_contour(&pts, r, step, &[], limit)?);
+    } else {
+        // there and back is a closed chain whose right side is both sides of the line
+        let n = pts.len();
+        if n >= 2 {
+            let back: Vec<Pt> = pts[1..n - 1].iter().rev().copied().collect();
+            pts.extend(back);
+            contours.push(side_contour(&pts, r, step, &[0, n - 1], limit)?);
+        }
         // round ends: a disc at each end (a path of one point is only the disc)
         let sides = ((std::f64::consts::TAU / step).ceil() as usize).max(8);
+        if sides > limit {
+            return Err(OffsetError::Boolean(BooleanError::TooComplex));
+        }
         let disc = |c: Pt| {
-            Region::from_ring(
-                (0..sides)
-                    .map(|i| {
-                        let a = std::f64::consts::TAU * i as f64 / sides as f64;
-                        (c.0 + r * a.cos(), c.1 + r * a.sin())
-                    })
-                    .collect(),
-            )
+            (0..sides)
+                .map(|i| {
+                    let a = std::f64::consts::TAU * i as f64 / sides as f64;
+                    (c.0 + r * a.cos(), c.1 + r * a.sin())
+                })
+                .collect::<Vec<Pt>>()
         };
-        pieces.push(disc(path[0]));
+        contours.push(disc(path[0]));
         if let Some(last) = path.last() {
-            pieces.push(disc(*last));
+            contours.push(disc(*last));
         }
     }
-    Ok(union_all(&pieces, &options.boolean)?)
+    fill(&contours, options)
 }
 
 /// The band of the points within `width` inside the edge of a region: the region without its shrunk self. It is the
@@ -317,7 +351,227 @@ pub fn edge_band(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::boolean::{union_all, xor};
     use crate::polygon::Containment;
+
+    /// The method used before, kept as the reference of the results: the union of a rectangle on each edge and a
+    /// wedge at each corner, joined two by two, then joined to or taken from the region.
+    mod reference {
+        use super::*;
+
+        fn edge_rectangle(p: Pt, q: Pt, distance: f64) -> Option<Region> {
+            let (dx, dy) = (q.0 - p.0, q.1 - p.1);
+            let len = dx.hypot(dy);
+            if len == 0.0 {
+                return None;
+            }
+            let (nx, ny) = (-dy / len * distance, dx / len * distance);
+            Some(Region::from_ring(vec![
+                (p.0 + nx, p.1 + ny),
+                (q.0 + nx, q.1 + ny),
+                (q.0 - nx, q.1 - ny),
+                (p.0 - nx, p.1 - ny),
+            ]))
+        }
+
+        fn corner_wedge(v: Pt, d1: Pt, d2: Pt, distance: f64, step: f64) -> Option<Region> {
+            let a1 = d1.1.atan2(d1.0);
+            let a2 = d2.1.atan2(d2.0);
+            let mut sweep = a2 - a1;
+            while sweep > std::f64::consts::PI {
+                sweep -= std::f64::consts::TAU;
+            }
+            while sweep < -std::f64::consts::PI {
+                sweep += std::f64::consts::TAU;
+            }
+            if sweep.abs() < 1e-9 {
+                return None;
+            }
+            let start = a1 - std::f64::consts::FRAC_PI_2 * sweep.signum();
+            let sides = (sweep.abs() / step).ceil().max(1.0) as usize;
+            let mut ring = vec![v];
+            for i in 0..=sides {
+                let a = start + sweep * i as f64 / sides as f64;
+                ring.push((v.0 + distance * a.cos(), v.1 + distance * a.sin()));
+            }
+            Some(Region::from_ring(ring))
+        }
+
+        fn band_pieces(path: &[Pt], closed: bool, distance: f64, step: f64) -> Vec<Region> {
+            let pts = without_repeats(path, closed);
+            let mut pieces = Vec::new();
+            let n = pts.len();
+            if n < 2 {
+                return pieces;
+            }
+            for i in 0..if closed { n } else { n - 1 } {
+                pieces.extend(edge_rectangle(pts[i], pts[(i + 1) % n], distance));
+            }
+            for i in if closed { 0..n } else { 1..n - 1 } {
+                let (a, v, b) = (pts[(i + n - 1) % n], pts[i], pts[(i + 1) % n]);
+                let d1 = (v.0 - a.0, v.1 - a.1);
+                let d2 = (b.0 - v.0, b.1 - v.1);
+                pieces.extend(corner_wedge(v, d1, d2, distance, step));
+            }
+            pieces
+        }
+
+        pub fn offset(region: &Region, distance: f64, options: &OffsetOptions) -> Option<Region> {
+            let (r, step) = check(distance, options).ok()?;
+            let pieces: Vec<Region> = region
+                .rings
+                .iter()
+                .flat_map(|ring| band_pieces(ring, true, r, step))
+                .collect();
+            let band = union_all(&pieces, &options.boolean).ok()?;
+            if distance > 0.0 {
+                union(region, &band, &options.boolean).ok()
+            } else {
+                difference(region, &band, &options.boolean).ok()
+            }
+        }
+
+        pub fn stroke(
+            path: &[Pt],
+            width: f64,
+            closed: bool,
+            options: &OffsetOptions,
+        ) -> Option<Region> {
+            let (r, step) = check(width / 2.0, options).ok()?;
+            let mut pieces = band_pieces(path, closed, r, step);
+            if !closed {
+                let sides = ((std::f64::consts::TAU / step).ceil() as usize).max(8);
+                for c in [path[0], path[path.len() - 1]] {
+                    pieces.push(Region::from_ring(
+                        (0..sides)
+                            .map(|i| {
+                                let a = std::f64::consts::TAU * i as f64 / sides as f64;
+                                (c.0 + r * a.cos(), c.1 + r * a.sin())
+                            })
+                            .collect(),
+                    ));
+                }
+            }
+            union_all(&pieces, &options.boolean).ok()
+        }
+    }
+
+    /// The same region as the reference: the same rings and almost nothing in one and not in the other.
+    fn same_as(new: &Region, old: &Region, what: &str) {
+        let apart = xor(new, old, &BooleanOptions::default()).unwrap().area();
+        assert!(apart < 1e-3, "{what}: {apart} apart");
+        assert_eq!(new.rings.len(), old.rings.len(), "{what}");
+    }
+
+    fn shapes() -> Vec<(&'static str, Region)> {
+        let ring = |points: &[Pt]| Region::from_ring(points.to_vec());
+        let square = [(0.0, 0.0), (10.0, 0.0), (10.0, 10.0), (0.0, 10.0)];
+        let mut frame = ring(&square);
+        frame
+            .rings
+            .push(vec![(3.0, 3.0), (7.0, 3.0), (7.0, 7.0), (3.0, 7.0)]);
+        let mut two = ring(&square);
+        two.rings
+            .push(vec![(10.0, 0.0), (14.0, 0.0), (14.0, 10.0), (10.0, 10.0)]);
+        let comb = ring(&[
+            (0.0, 0.0),
+            (9.0, 0.0),
+            (9.0, 6.0),
+            (7.0, 6.0),
+            (7.0, 1.0),
+            (6.0, 1.0),
+            (6.0, 6.0),
+            (4.0, 6.0),
+            (4.0, 1.0),
+            (3.0, 1.0),
+            (3.0, 6.0),
+            (0.0, 6.0),
+        ]);
+        let spike = ring(&[
+            (0.0, 0.0),
+            (10.0, 0.0),
+            (10.0, 5.0),
+            (20.0, 5.0),
+            (10.0, 5.0),
+            (10.0, 10.0),
+            (0.0, 10.0),
+        ]);
+        vec![
+            ("square", ring(&square)),
+            (
+                "clockwise square",
+                ring(&[(0.0, 0.0), (0.0, 10.0), (10.0, 10.0), (10.0, 0.0)]),
+            ),
+            ("frame", frame),
+            ("two squares sharing an edge", two),
+            ("comb", comb),
+            ("spike", spike),
+            (
+                "polygon of 37 sides",
+                Region::regular_polygon((1.0, 2.0), 5.0, 37),
+            ),
+            (
+                "ring on a line",
+                ring(&[(0.0, 0.0), (5.0, 0.0), (10.0, 0.0)]),
+            ),
+        ]
+    }
+
+    #[test]
+    fn the_offsets_are_the_ones_of_the_union_of_the_pieces() {
+        let options = OffsetOptions::default();
+        for (name, shape) in shapes() {
+            // none of them makes two edges meet exactly, where a grid step decides how many rings are left
+            for distance in [0.05, 0.45, 1.6, 4.0, -0.2, -0.7, -1.4, -6.0] {
+                let Some(old) = reference::offset(&shape, distance, &options) else {
+                    continue;
+                };
+                let new = offset(&shape, distance, &options)
+                    .unwrap_or_else(|e| panic!("{name} {distance}: {e}"));
+                same_as(&new, &old, &format!("{name} {distance}"));
+            }
+        }
+    }
+
+    #[test]
+    fn the_strokes_are_the_ones_of_the_union_of_the_pieces() {
+        let options = OffsetOptions::default();
+        let paths: [&[Pt]; 5] = [
+            &[(0.0, 0.0), (10.0, 0.0)],
+            &[(0.0, 0.0), (10.0, 0.0), (10.0, 10.0), (0.0, 10.0)],
+            &[(0.0, 0.0), (5.0, 3.0), (10.0, 0.0), (15.0, 3.0)],
+            &[(0.0, 0.0), (10.0, 0.0), (0.0, 0.0001)],
+            &[(0.0, 0.0), (8.0, 0.0), (3.0, 0.0), (3.0, 6.0), (6.0, -2.0)],
+        ];
+        for path in paths {
+            for width in [0.1, 1.0, 5.0] {
+                for closed in [false, true] {
+                    let Some(old) = reference::stroke(path, width, closed, &options) else {
+                        continue;
+                    };
+                    let new = stroke(path, width, closed, &options).unwrap();
+                    same_as(&new, &old, &format!("{path:?} {width} {closed}"));
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn the_work_of_an_offset_is_bounded() {
+        let few = OffsetOptions {
+            boolean: BooleanOptions {
+                max_edges: 8,
+                ..BooleanOptions::default()
+            },
+            ..opts()
+        };
+        let refused = Err(OffsetError::Boolean(BooleanError::TooComplex));
+        let circle = Region::regular_polygon((0.0, 0.0), 1.0, 9);
+        assert_eq!(offset(&circle, 0.5, &few), refused);
+        let square = Region::rectangle(0.0, 0.0, 1.0, 1.0);
+        assert_eq!(offset(&square, 100.0, &few), refused);
+        assert_eq!(stroke(&[(0.0, 0.0)], 100.0, false, &few), refused);
+    }
 
     fn opts() -> OffsetOptions {
         OffsetOptions {
