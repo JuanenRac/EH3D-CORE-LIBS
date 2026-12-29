@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.2.4] - Hostile 3D files have limits, more canned cycles and LinuxCNC and Marlin rules
+
 ### Added
 
 - **A straight fill of closed shapes (`eh3d-geometry`, `fill::straight_fill`):** the one that two programs of the suite carry each, in millimetres or on whole units, with limits on work and cuts. The programs have not been moved to it.
