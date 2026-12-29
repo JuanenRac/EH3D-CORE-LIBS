@@ -478,3 +478,55 @@ fn every_unit_less_file_adds_its_own_warning() {
     assert!(d.iter().all(|x| matches!(x.severity, Severity::Warning)));
     assert_eq!(d[1].line, 9);
 }
+
+/// The number of tests that the eight READMEs state is the number of tests written in `crates/`.
+#[test]
+fn the_documents_state_the_number_of_tests_that_exist() {
+    fn count(dir: &std::path::Path, marker: &str, total: &mut usize) {
+        let Ok(entries) = std::fs::read_dir(dir) else {
+            return;
+        };
+        for path in entries.flatten().map(|e| e.path()) {
+            if path.is_dir() {
+                if path.file_name().is_some_and(|n| n != "target") {
+                    count(&path, marker, total);
+                }
+            } else if path.extension().is_some_and(|e| e == "rs") {
+                let text = std::fs::read_to_string(&path).unwrap();
+                *total += text.lines().filter(|l| l.trim() == marker).count();
+            }
+        }
+    }
+    // the marker is built here so that this line is not counted
+    let marker = format!("#[{}]", "test");
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("..")
+        .join("..");
+    let mut total = 0;
+    for dir in ["crates"] {
+        count(&root.join(dir), &marker, &mut total);
+    }
+    let read = |name: &str| {
+        std::fs::read_to_string(root.join(name)).unwrap_or_else(|e| panic!("{name}: {e}"))
+    };
+    for name in [
+        "README.md",
+        "README_spa.md",
+        "README_deu.md",
+        "README_fra.md",
+        "README_ita.md",
+        "README_jpn.md",
+        "README_zho.md",
+        "README_por.md",
+    ] {
+        let text = read(name);
+        assert!(
+            text.contains(&format!("| {total} |")),
+            "{name} does not say {total} tests in At a glance"
+        );
+        assert!(
+            text.matches(&total.to_string()).count() >= 3,
+            "{name} does not say {total} tests in each of its places"
+        );
+    }
+}

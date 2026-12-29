@@ -4,6 +4,10 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Fixed
+
+- The number of tests in the eight READMEs, in total and by area, was behind the code; a test now counts the total and fails when a README is left behind.
+
 ## [0.2.4] - Hostile 3D files have limits, more canned cycles and LinuxCNC and Marlin rules
 
 ### Added
