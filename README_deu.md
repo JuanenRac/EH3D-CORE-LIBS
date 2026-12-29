@@ -92,7 +92,7 @@ Wie die Teile dieses Repositorys zusammenpassen: wer es nutzt, was es enthält u
   <img src="images/screens/core-libs-01-tests.png" alt="Ein vollständiger Testlauf des Workspace, nach Testdatei aufgelistet" width="100%">
 </p>
 
-<p align="center"><em>Ein vollständiger Lauf von `cargo test --workspace`: 358 Tests der Leser, der Schreiber, der Raster- und Formgeometrie und des reinen CAM, nach Testdatei aufgelistet; alle bestehen.</em></p>
+<p align="center"><em>Ein vollständiger Lauf von `cargo test --workspace`: 744 Tests der Leser, der Schreiber, der Raster- und Formgeometrie und des reinen CAM, nach Testdatei aufgelistet; alle bestehen.</em></p>
 
 ## ✨ Funktionen
 

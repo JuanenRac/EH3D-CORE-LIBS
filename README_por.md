@@ -92,7 +92,7 @@ Como as partes deste repositório se encaixam: quem o usa, o que contém e de qu
   <img src="images/screens/core-libs-01-tests.png" alt="Uma execução completa dos testes do espaço de trabalho, por ficheiro de testes" width="100%">
 </p>
 
-<p align="center"><em>Uma execução completa de `cargo test --workspace`: 358 testes dos leitores, dos escritores, da geometria raster e das formas e do CAM puro, por ficheiro de testes; todos passam.</em></p>
+<p align="center"><em>Uma execução completa de `cargo test --workspace`: 744 testes dos leitores, dos escritores, da geometria raster e das formas e do CAM puro, por ficheiro de testes; todos passam.</em></p>
 
 ## ✨ Funcionalidades
 

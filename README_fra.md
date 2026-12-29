@@ -92,7 +92,7 @@ Comment les parties de ce dépôt s'articulent : qui l'utilise, ce qu'il contien
   <img src="images/screens/core-libs-01-tests.png" alt="Une exécution complète des tests de l'espace de travail, par fichier de tests" width="100%">
 </p>
 
-<p align="center"><em>Une exécution complète de `cargo test --workspace` : 358 tests des lecteurs, des écrivains, de la géométrie raster et des formes et du CAM pur, par fichier de tests ; tous réussissent.</em></p>
+<p align="center"><em>Une exécution complète de `cargo test --workspace` : 744 tests des lecteurs, des écrivains, de la géométrie raster et des formes et du CAM pur, par fichier de tests ; tous réussissent.</em></p>
 
 ## ✨ Fonctionnalités
 

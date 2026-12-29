@@ -4,6 +4,10 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Changed
+
+- **Pictures of the README:** the test run is listed again with the current tests, from the run of the CI.
+
 ## [0.2.5] - Core libraries: large outline offsets, counts and workflow hardening
 
 ### Added

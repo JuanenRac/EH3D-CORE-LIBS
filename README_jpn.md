@@ -92,7 +92,7 @@ EH3D-CORE-LIBS は、ファイルをスイートのプログラム（アイソ�
   <img src="images/screens/core-libs-01-tests.png" alt="ワークスペース全体のテスト実行結果（テストファイルごと）" width="100%">
 </p>
 
-<p align="center"><em>`cargo test --workspace` の実行結果：リーダー、ライター、ラスターと図形の幾何、純粋な CAM の 358 件のテストをテストファイルごとに並べたもので、すべて通ります。</em></p>
+<p align="center"><em>`cargo test --workspace` の実行結果：リーダー、ライター、ラスターと図形の幾何、純粋な CAM の 744 件のテストをテストファイルごとに並べたもので、すべて通ります。</em></p>
 
 ## ✨ 機能
 
