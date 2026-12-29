@@ -456,11 +456,18 @@ mod tests {
         }
     }
 
-    /// The same region as the reference: the same rings and almost nothing in one and not in the other.
+    /// The same region as the reference: the same rings and almost nothing in one and not in the other. The
+    /// reference can leave a ring of almost no area between two pieces, which is not counted.
     fn same_as(new: &Region, old: &Region, what: &str) {
         let apart = xor(new, old, &BooleanOptions::default()).unwrap().area();
         assert!(apart < 1e-3, "{what}: {apart} apart");
-        assert_eq!(new.rings.len(), old.rings.len(), "{what}");
+        let rings = |r: &Region| {
+            r.rings
+                .iter()
+                .filter(|ring| crate::polygon::area(ring) > 1e-4)
+                .count()
+        };
+        assert_eq!(rings(new), rings(old), "{what}");
     }
 
     fn shapes() -> Vec<(&'static str, Region)> {
