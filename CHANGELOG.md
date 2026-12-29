@@ -4,6 +4,10 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- A zizmor check of the GitHub workflows runs on every pull request and push that changes them; it is advice, only findings of high severity or above fail the run.
+
 ### Fixed
 
 - The number of tests in the eight READMEs, in total and by area, was behind the code; a test now counts the total and fails when a README is left behind.
