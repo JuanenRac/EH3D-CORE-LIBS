@@ -92,7 +92,7 @@ EH3D-CORE-LIBS 把文件转换成套件各程序（隔离、钻孔、轮廓、�
   <img src="images/screens/core-libs-01-tests.png" alt="整个工作区的完整测试运行，按测试文件列出" width="100%">
 </p>
 
-<p align="center"><em>`cargo test --workspace` 的完整运行：读取器、写入器、栅格与形状几何以及纯 CAM 共 358 个测试，按测试文件列出，全部通过。</em></p>
+<p align="center"><em>`cargo test --workspace` 的完整运行：读取器、写入器、栅格与形状几何以及纯 CAM 共 744 个测试，按测试文件列出，全部通过。</em></p>
 
 ## ✨ 功能
 

@@ -92,7 +92,7 @@ Cómo encajan las partes de este repositorio: quién lo usa, qué contiene y de 
   <img src="images/screens/core-libs-01-tests.png" alt="Una ejecución completa de las pruebas del espacio de trabajo, por archivo de pruebas" width="100%">
 </p>
 
-<p align="center"><em>Una ejecución completa de `cargo test --workspace`: 358 pruebas de los lectores, los escritores, la geometría de trama y de formas y el CAM puro, por archivo de pruebas; todas pasan.</em></p>
+<p align="center"><em>Una ejecución completa de `cargo test --workspace`: 744 pruebas de los lectores, los escritores, la geometría de trama y de formas y el CAM puro, por archivo de pruebas; todas pasan.</em></p>
 
 ## ✨ Funciones
 

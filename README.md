@@ -92,7 +92,7 @@ How the parts of this repository fit together: who uses it, what it holds and wh
   <img src="images/screens/core-libs-01-tests.png" alt="A full test run of the workspace, listed by test file" width="100%">
 </p>
 
-<p align="center"><em>A full run of `cargo test --workspace`: 358 tests of the readers, the writers, the raster and shape geometry and the pure CAM, listed by test file; they all pass.</em></p>
+<p align="center"><em>A full run of `cargo test --workspace`: 744 tests of the readers, the writers, the raster and shape geometry and the pure CAM, listed by test file; they all pass.</em></p>
 
 ## ✨ Features
 
