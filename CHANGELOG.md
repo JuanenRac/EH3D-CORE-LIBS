@@ -6,6 +6,7 @@ All notable changes to this project are documented here.
 
 ### Fixed
 
+- The number of tests in the eight READMEs, in total and by area, was behind the code; a test now counts the total and fails when a README is left behind.
 - **Offsets of large inputs are no longer refused (`eh3d-geometry`, `offset` and `stroke`):** a circle of 2000 sides and the copper of a board of thousands of shapes ended with "edges of the result could not be joined". Each ring now gives one contour and all of them are joined in a single pass, in which the cutting goes on until nothing else meets, in place of the union of a rectangle for each edge and a wedge for each corner, two by two, which moved the points to the grid again at every step. The same regions as before come out, as far as the tests compare them; two rings of one region that share an edge are now turned the right way for the offset. Rings that cross, which were never valid input, may give a different result. More than 4 times `max_edges` points of contour, or 16 times that number of pieces, is refused as too complex.
 
 ### Changed
