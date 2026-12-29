@@ -503,9 +503,7 @@ fn the_documents_state_the_number_of_tests_that_exist() {
         .join("..")
         .join("..");
     let mut total = 0;
-    for dir in ["crates"] {
-        count(&root.join(dir), &marker, &mut total);
-    }
+    count(&root.join("crates"), &marker, &mut total);
     let read = |name: &str| {
         std::fs::read_to_string(root.join(name)).unwrap_or_else(|e| panic!("{name}: {e}"))
     };
