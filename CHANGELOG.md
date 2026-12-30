@@ -4,6 +4,10 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Fixed
+
+- **HP-GL commands written over several lines keep all their points (`eh3d-parser-hpgl`):** a line break ended the command, so the numbers on the lines that followed were left out with no notice and the drawing came out incomplete. A command now ends at a `;` or where the next one starts. Numbers that belong to no command are an error (`hpgl-geometry-unfollowed`) with their line.
+
 ### Changed
 
 - **Pictures of the README:** the test run is listed again with the current tests, from the run of the CI.

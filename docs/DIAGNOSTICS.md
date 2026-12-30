@@ -126,7 +126,7 @@ The codes are the constants of `eh3d_parser_common::codes` (re-exported by the t
 | `post-line-too-long` | Post-processor | Error | A line would be longer than `max_line_length` of the rules. No program is written. |
 | `hpgl-number-invalid` | HP-GL | Warning | A field of a plotter command is not a number and was left out. |
 | `hpgl-coordinates-odd` | HP-GL | Warning | A position command (`PU`, `PD`, `PA`, `PR`) has a coordinate without its pair; the last one was left out. |
-| `hpgl-geometry-unfollowed` | HP-GL | Error | A command that changes what is cut (a rotation, a rectangle, a polygon, a window, a character) is not followed: the paths after it may be in another place. |
+| `hpgl-geometry-unfollowed` | HP-GL | Error | A command that changes what is cut (a rotation, a rectangle, a polygon, a window, a character) is not followed: the paths after it may be in another place. Also numbers that belong to no command: they were left out. |
 | `hpgl-scaling-misread` | HP-GL | Error | A scaling (`SC`, `IP`) is not applied as it is written: it has not its four values, or user units are drawn with no `IP` to lay them on. Coordinates are read as plotter units. |
 
 ## When the file does not declare its units
