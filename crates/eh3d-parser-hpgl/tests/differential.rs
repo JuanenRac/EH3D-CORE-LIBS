@@ -6,7 +6,8 @@
 //! The same plots read by this crate and by the reader of the Bungard formats of EH3D-COMMON (`hpgl`, the one ROUTEPRO and BUNGARD-GUI use), compared path
 //! by path and notice by notice: on a fixed set of plots and on plots made from a generator with a fixed seed, the paths, the pens, the count of commands
 //! left out and the problems told (by line and kind) must be the same. A number such as `inf` or `1e999` is the one thing left out of the comparison: the
-//! other reader takes it as the largest whole number, this one tells it as not a number.
+//! other reader takes it as the largest whole number, this one tells it as not a number. A
+//! command that goes on over several lines is left out too: it is checked in `tests/hpgl.rs`.
 
 use eh3d_bungard_formats::error::Code;
 use eh3d_bungard_formats::hpgl as theirs;
@@ -115,7 +116,7 @@ fn fixed() -> Vec<&'static str> {
         "IP0,0,400,400;SC0,10,0,10;PU0,0;PD10,10;AA5,5,360;CI2;",
         "SC0,10,0,10;PU1,1;PD2,2;IP0,0,100,100;PD3,3;",
         "IN;\nPU0,0;\nPD10,x,20,30;\nPD1,2,3;\nRO90;EA1,1;",
-        "PU\nPD1,1\r\n,2,2;SP;PD3,3;",
+        "PU\nPD1,1\r\nPD2,2;SP;PD3,3;",
         "",
         ";;;;",
     ]

@@ -223,3 +223,47 @@ fn nothing_panics_on_odd_input() {
         let _ = parse(text);
     }
 }
+
+#[test]
+fn a_command_written_over_several_lines_is_one_command() {
+    let whole = parse("IN;SP1;PU0,0;PD100,0,100,100,0,100,0,0;PU;");
+    assert_eq!(whole.paths[0].points.len(), 5);
+    for end in ["\n", "\r\n", "\r", "\n\n  "] {
+        let text = format!("IN;SP1;PU0,0;PD100,0,{end}100,100,0,100,{end}0,0;PU;");
+        let split = parse(&text);
+        assert_eq!(split.paths, whole.paths, "{text:?}");
+        assert_eq!(split.ignored, 0, "{text:?}");
+        assert!(split.diagnostics.is_empty(), "{:?}", split.diagnostics);
+    }
+    // the letters on one line and the numbers on the next, in each of the pen commands
+    let plot = parse("PU\n10,10;PD\n20,10;PR\n0,10;PA\n10,20;");
+    assert_eq!(
+        plot.paths[0].points,
+        [(10, 10), (20, 10), (20, 20), (10, 20)]
+    );
+    assert_eq!(plot.ignored, 0);
+}
+
+#[test]
+fn a_command_at_the_start_of_a_line_ends_the_one_before() {
+    let plot = parse("IN\nSP2\nPU0,0\n  PD10,0\r\n10,10\r\nPU\n");
+    assert_eq!(plot.paths.len(), 1);
+    assert_eq!(plot.paths[0].pen, 2);
+    assert_eq!(plot.paths[0].points, [(0, 0), (10, 0), (10, 10)]);
+    assert!(plot.diagnostics.is_empty(), "{:?}", plot.diagnostics);
+    // the notices still count the lines
+    assert_eq!(
+        kinds("PU0,0;PD1,1,\n2,2;\n\nRO90;"),
+        [(4, codes::HPGL_GEOMETRY_UNFOLLOWED)]
+    );
+}
+
+#[test]
+fn coordinates_with_no_command_are_told_as_an_error() {
+    for text in ["PU0,0;PD1,1;\n2,2,3,3;", "PU0,0;PD1,1;\n5;"] {
+        let plot = parse(text);
+        assert_eq!(plot.ignored, 1, "{text:?}");
+        assert_eq!(kinds(text), [(2, codes::HPGL_GEOMETRY_UNFOLLOWED)]);
+        assert_eq!(plot.diagnostics[0].severity, Severity::Error);
+    }
+}

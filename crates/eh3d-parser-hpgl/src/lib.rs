@@ -12,7 +12,11 @@
 //! set how the coordinates of the following `PU` and `PD` are read, until the other one, `IN` or `DF`. One plotter unit is [`UNIT_MM`] of a millimetre and
 //! the origin is the lower left corner (the HP 7475A convention).
 //!
-//! Nothing here panics on any input, and nothing is dropped in silence: a field that is not a number, a coordinate without its pair, a command that changes
+//! A command ends at a `;` or where the next one starts: a line break is a blank, so a command may go on over several lines, and only a line that starts
+//! with the two letters of a command ends the one before without a `;`.
+//!
+//! Nothing here panics on any input, and nothing is dropped in silence: a field that is not a number, a coordinate without its pair, numbers that belong to
+//! no command, a command that changes
 //! what is cut and is not followed (a rotation, a rectangle, a window, a character) and a scaling that is not applied as written are each a [`Diagnostic`]
 //! with its line, with the codes `hpgl-number-invalid`, `hpgl-coordinates-odd`, `hpgl-geometry-unfollowed` and `hpgl-scaling-misread`.
 //! Other commands that draw nothing (a line type, a pen speed) are counted in [`Plot::ignored`].
@@ -147,6 +151,32 @@ impl Default for ParseLimits {
             max_ms: DEFAULT_MAX_MS,
         }
     }
+}
+
+/// The length in bytes of the first command of `text`, with what ends it: a `;`, or the line breaks before a line that starts a command (two letters).
+/// A line break on its own ends nothing.
+fn command_end(text: &str) -> usize {
+    let bytes = text.as_bytes();
+    let mut i = 0;
+    while let Some(&b) = bytes.get(i) {
+        i += 1;
+        if b == b';' {
+            return i;
+        }
+        if b == b'\n' || b == b'\r' {
+            // all the blanks are passed at once: many empty lines are looked at only once
+            while bytes.get(i).is_some_and(u8::is_ascii_whitespace) {
+                i += 1;
+            }
+            if bytes
+                .get(i..i + 2)
+                .is_some_and(|op| op.iter().all(u8::is_ascii_alphabetic))
+            {
+                return i;
+            }
+        }
+    }
+    bytes.len()
 }
 
 /// Reads a plot, cutting the arcs and the circles into [`SEGMENTS_PER_CIRCLE`] chords to a whole circle.
@@ -351,12 +381,15 @@ pub fn parse_with(text: &str, segments_per_circle: u32, limits: &ParseLimits) ->
         full: false,
     };
     let mut line = 1usize;
-    for raw in text.split_inclusive([';', '\n', '\r']) {
-        let start_line = line;
-        if raw.ends_with('\n') {
-            line += 1;
-        }
-        let command = raw.trim_end_matches([';', '\n', '\r']).trim();
+    let mut rest = text;
+    while !rest.is_empty() {
+        let (raw, after) = rest.split_at(command_end(rest));
+        rest = after;
+        // the line of a command is the one it starts on
+        let blank = raw.len() - raw.trim_start().len();
+        let start_line = line + raw.bytes().take(blank).filter(|&b| b == b'\n').count();
+        line += raw.bytes().filter(|&b| b == b'\n').count();
+        let command = raw.trim().trim_end_matches(';').trim_end();
         if command.is_empty() {
             continue;
         }
@@ -374,13 +407,31 @@ pub fn parse_with(text: &str, segments_per_circle: u32, limits: &ParseLimits) ->
             );
             break;
         }
-        run_command(&mut r, command, start_line, default_chord);
+        // a command written over several lines is told on one
+        let command = command.replace(['\r', '\n'], " ");
+        run_command(&mut r, &command, start_line, default_chord);
     }
     r.finish();
     r.plot
 }
 
 fn run_command(r: &mut Reader, command: &str, line: usize, default_chord: f64) {
+    // numbers with no command before them may be points of the drawing: they are not dropped in silence
+    if !command.starts_with(|c: char| c.is_ascii_alphabetic())
+        && fields(command).first().is_some_and(Result::is_ok)
+    {
+        r.plot.ignored += 1;
+        r.note(
+            line,
+            Severity::Error,
+            eh3d_parser_common::codes::HPGL_GEOMETRY_UNFOLLOWED,
+            format!(
+                "'{}' has coordinates with no command and was left out",
+                short(command)
+            ),
+        );
+        return;
+    }
     if command.len() < 2 || !command.is_char_boundary(2) {
         return;
     }
