@@ -291,6 +291,11 @@ fn the_default_options_invent_nothing() {
         &InterpretOptions::default(),
     );
     let followed = walk("G54\nG1 X5 F10\nG55\nG1 Y5\n");
-    assert_eq!(plain, followed.trace);
+    // the same moves; only the reader that does not follow `G55` says so
+    let mut told = plain;
+    assert_eq!(told.diagnostics.len(), 1);
+    assert_eq!(told.diagnostics[0].code, codes::ORIGIN_CHANGED);
+    told.diagnostics.clear();
+    assert_eq!(told, followed.trace);
     assert_eq!(followed.state.work_system, 55);
 }
