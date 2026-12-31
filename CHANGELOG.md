@@ -6,6 +6,7 @@ All notable changes to this project are documented here.
 
 ### Fixed
 
+- **A program that changes its work origin is no longer read as clean (`eh3d-parser-gcode`):** `G55` to `G59`, `G92.1` and `G92.2` said nothing in every reader that does not follow the coordinate offsets. Each is now the warning `origin-changed` (`codes::ORIGIN_CHANGED`, in the eight languages), told once at its first line. `G54` says nothing, the moves are read as before, a program with cutter compensation is not refused for it and `interpret_coordinates`, which follows the offsets, tells nothing.
 - **HP-GL commands written over several lines keep all their points (`eh3d-parser-hpgl`):** a line break ended the command, so the numbers on the lines that followed were left out with no notice and the drawing came out incomplete. A command now ends at a `;` or where the next one starts. Numbers that belong to no command are an error (`hpgl-geometry-unfollowed`) with their line.
 
 ### Changed
