@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.2.6] - HP-GL over several lines, origin changes reported
+
 ### Fixed
 
 - **A program that changes its work origin is no longer read as clean (`eh3d-parser-gcode`):** `G55` to `G59`, `G92.1` and `G92.2` said nothing in every reader that does not follow the coordinate offsets. Each is now the warning `origin-changed` (`codes::ORIGIN_CHANGED`, in the eight languages), told once at its first line. `G54` says nothing, the moves are read as before, a program with cutter compensation is not refused for it and `interpret_coordinates`, which follows the offsets, tells nothing.
