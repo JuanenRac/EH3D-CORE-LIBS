@@ -4,6 +4,12 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Fixed (legacy layers and documents)
+
+- **A comment of a legacy layer no longer decides its units or format** (`eh3d-cam`): `G70`, `MOIN` or `%FS` written inside a `G04` comment are ignored.
+- **The README files name every program that uses these libraries** and no longer count three crates.
+- The code follows the lints of the current Rust toolchain.
+
 ### Changed
 
 - **The limits of the booleans (`eh3d-geometry`):** `BooleanError::TooComplex` carries the `edges` reached and the `limit`, the new `BooleanError::TooSlow` and `BooleanOptions::max_ms` (30 seconds) bound the time, and `max_edges` is 100000 by default (it was 20000), which also raises the bounds of the offsets. The edges are counted before the rings are turned, and only edges that are near each other are compared, so a copper plane with hundreds of holes is worked out.

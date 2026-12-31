@@ -191,11 +191,23 @@ pub fn parse_apertures(
 
 /// True when the layer states its own number format (extended Gerber): there is nothing to add.
 pub fn has_format_statement(text: &str) -> bool {
-    text.contains("%FS")
+    without_comments(text).contains("%FS")
+}
+
+/// The text of a layer without its comments (`G04 ... *`): what they say is not a command of the file.
+fn without_comments(text: &str) -> String {
+    text.split('*')
+        .filter(|block| {
+            let start = block.trim_start();
+            !(start.starts_with("G04") || start.starts_with("G4 "))
+        })
+        .collect::<Vec<_>>()
+        .join("*")
 }
 
 /// The units a layer states by itself: `G70` or `MOIN` is inch, `G71` or `MOMM` is mm; `None` when it says nothing (or says both).
 pub fn stated_units(text: &str) -> Option<Unit> {
+    let text = without_comments(text);
     let inch = text.contains("G70") || text.contains("MOIN");
     let mm = text.contains("G71") || text.contains("MOMM");
     match (inch, mm) {
@@ -383,9 +395,10 @@ pub fn to_extended(
     if has_format_statement(text) {
         return Err("the layer already has a format statement: it is read as it is".into());
     }
-    let stated = if text.contains("G70") {
+    let commands = without_comments(text);
+    let stated = if commands.contains("G70") {
         Some(Unit::Inch)
-    } else if text.contains("G71") {
+    } else if commands.contains("G71") {
         Some(Unit::Mm)
     } else {
         None
@@ -441,6 +454,15 @@ pub fn to_extended(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_words_of_a_comment_are_not_the_units_or_the_format_of_a_layer() {
+        let text =
+            "G04 drawn for G70 machines, was %FSLAX24Y24*%\nG71*\nD10*\nX100Y100D03*\nM02*\n";
+        assert_eq!(stated_units(text), Some(Unit::Mm));
+        assert!(!has_format_statement(text));
+        assert_eq!(stated_units("G04 MOIN and G70 were here*\nM02*\n"), None);
+    }
 
     #[test]
     fn format_digits() {
