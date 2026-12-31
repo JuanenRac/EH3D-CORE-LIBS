@@ -332,7 +332,7 @@ fn orient(rings: &mut [Vec<IPt>], deadline: &Deadline) -> Result<(), BooleanErro
     }
     for (ring, depth) in rings.iter_mut().zip(depths) {
         let ccw = ring_area2(ring) > 0;
-        if ccw != (depth % 2 == 0) {
+        if ccw != depth.is_multiple_of(2) {
             ring.reverse();
         }
     }
@@ -1056,7 +1056,7 @@ pub(crate) fn oriented(
                 break;
             }
         }
-        reverse[i] = (ring_area2(ring) > 0) != (depth % 2 == 0);
+        reverse[i] = (ring_area2(ring) > 0) != depth.is_multiple_of(2);
     }
     Ok(rings
         .into_iter()
