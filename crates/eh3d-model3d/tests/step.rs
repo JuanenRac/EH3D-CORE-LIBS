@@ -229,6 +229,20 @@ fn a_part_is_read_as_its_triangles() {
 }
 
 #[test]
+fn a_solid_with_a_face_missing_is_loaded_and_noted_as_open() {
+    let mut body = tetra(1000, "body");
+    let last = format!(",#{}", 1033);
+    for line in body.iter_mut().filter(|l| l.contains("CLOSED_SHELL")) {
+        *line = line.replace(&last, "");
+    }
+    let model = read_step(&file(&[body]), &Limits::default()).unwrap();
+    assert_eq!(model.triangle_count(), 3);
+    assert_eq!(model.notes.len(), 1, "{:?}", model.notes);
+    assert_eq!(model.notes[0].kind, NoteKind::OpenSolid);
+    assert_eq!(model.notes[0].detail, "body");
+}
+
+#[test]
 fn an_assembly_puts_each_part_in_its_places_with_its_colours() {
     let model = read_step(&assembly(), &Limits::default()).unwrap();
     assert_eq!(model.triangle_count(), 12);
