@@ -149,7 +149,7 @@ Los lectores no tienen archivo de configuración. Lo que elige quien llama y los
 
 ## 🚀 Inicio rápido
 
-Necesitas una cadena de herramientas estable de Rust (1.75 o posterior).
+Necesitas una cadena de herramientas estable de Rust (1.88 o posterior).
 
 ```rust
 use eh3d_parser_gcode::{interpret, parse, Dialect};

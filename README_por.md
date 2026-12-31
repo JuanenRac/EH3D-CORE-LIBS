@@ -149,7 +149,7 @@ Os leitores não têm ficheiro de configuração. O que quem chama escolhe e os 
 
 ## 🚀 Início rápido
 
-Precisa de uma toolchain Rust estável (1.75 ou mais recente).
+Precisa de uma toolchain Rust estável (1.88 ou mais recente).
 
 ```rust
 use eh3d_parser_gcode::{interpret, parse, Dialect};

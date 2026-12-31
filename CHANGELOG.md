@@ -6,6 +6,7 @@ All notable changes to this project are documented here.
 
 ### Changed
 
+- **The minimum Rust version is 1.88 for the whole workspace:** it said 1.75, which does not build it; two crates already said 1.88.
 - **A writer refuses units other than those of the file (`eh3d-writer-gerber`, `eh3d-writer-excellon`):** the numbers were written as they are under the other unit. Both `WriteError` enums have the new variant `UnitsMismatch`. The options still give the units of a file that declares none.
 - **Post-processor rules must carry their value (`eh3d-post`):** a `spindle_cw` or `spindle_ccw` without `{speed}`, or a `tool_change` without `{tool}`, is refused.
 - **`ModalState` keeps more of the program (`eh3d-parser-gcode`):** `G93`, and the new fields `origin_shifted` (`G92`) and `length_offset` (`G43`).

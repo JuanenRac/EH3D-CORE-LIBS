@@ -3,7 +3,7 @@ name = "eh3d-model3d"
 version.workspace = true
 edition.workspace = true
 # newer than the rest of the workspace: the STEP geometry it shares with the CAD program needs it
-rust-version = "1.88"
+rust-version.workspace = true
 license.workspace = true
 authors.workspace = true
 repository.workspace = true

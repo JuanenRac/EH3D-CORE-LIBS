@@ -149,7 +149,7 @@ EH3D-CORE-LIBS は、ファイルをスイートのプログラム（アイソ�
 
 ## 🚀 クイックスタート
 
-安定版の Rust ツールチェーン（1.75 以降）が必要です。
+安定版の Rust ツールチェーン（1.88 以降）が必要です。
 
 ```rust
 use eh3d_parser_gcode::{interpret, parse, Dialect};

@@ -149,7 +149,7 @@ The readers have no configuration file. What a caller chooses, and the fixed lim
 
 ## 🚀 Quick start
 
-You need a stable Rust toolchain (1.75 or newer).
+You need a stable Rust toolchain (1.88 or newer).
 
 ```rust
 use eh3d_parser_gcode::{interpret, parse, Dialect};

@@ -149,7 +149,7 @@ Les lecteurs n'ont pas de fichier de configuration. Ce que choisit l'appelant et
 
 ## 🚀 Démarrage rapide
 
-Il faut une chaîne d'outils Rust stable (1.75 ou plus récente).
+Il faut une chaîne d'outils Rust stable (1.88 ou plus récente).
 
 ```rust
 use eh3d_parser_gcode::{interpret, parse, Dialect};

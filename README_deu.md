@@ -149,7 +149,7 @@ Die Leser haben keine Konfigurationsdatei. Was der Aufrufer wählt, und die fest
 
 ## 🚀 Schnellstart
 
-Du brauchst eine stabile Rust-Toolchain (1.75 oder neuer).
+Du brauchst eine stabile Rust-Toolchain (1.88 oder neuer).
 
 ```rust
 use eh3d_parser_gcode::{interpret, parse, Dialect};

@@ -149,7 +149,7 @@ I lettori non hanno un file di configurazione. Ciò che sceglie chi chiama e i l
 
 ## 🚀 Avvio rapido
 
-Serve una toolchain Rust stabile (1.75 o successiva).
+Serve una toolchain Rust stabile (1.88 o successiva).
 
 ```rust
 use eh3d_parser_gcode::{interpret, parse, Dialect};

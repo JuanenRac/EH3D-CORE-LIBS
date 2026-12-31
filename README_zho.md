@@ -149,7 +149,7 @@ EH3D-CORE-LIBS 把文件转换成套件各程序（隔离、钻孔、轮廓、�
 
 ## 🚀 快速开始
 
-需要稳定版 Rust 工具链（1.75 或更高）。
+需要稳定版 Rust 工具链（1.88 或更高）。
 
 ```rust
 use eh3d_parser_gcode::{interpret, parse, Dialect};
