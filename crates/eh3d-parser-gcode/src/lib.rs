@@ -17,7 +17,8 @@
 //! reading goes on with the next one.
 //!
 //! [`interpret_coordinates`] also follows `G92`, `G28`, `G30`, `G53` and `G54`..`G59` with the positions and limits of a
-//! [`CoordinateOptions`]; [`interpret`] leaves them untracked and says so.
+//! [`CoordinateOptions`]; [`interpret`] leaves them untracked and says so (`position-untracked`, and `origin-changed` for
+//! `G55`..`G59`, `G92.1` and `G92.2`; `G54`, the system in force from the start, says nothing).
 //!
 //! [`interpret_compensated`] follows the cutter-radius compensation (`G41`/`G42`) with a tool table of your own.
 //!
@@ -624,7 +625,12 @@ struct State {
     cycle_moves: usize,
     /// True for [`interpret_compensated`]: `G41`/`G42` are taken and the moves are the programmed ones, offset afterwards.
     compensate: bool,
+    /// The words of [`ORIGIN_WORDS`] that have been told, one bit each.
+    origins_told: u8,
 }
+
+/// `G55` to `G59`, `G92.1` and `G92.2`, as [`g_code`] gives them: the readers that do not follow the offsets tell each of them once.
+const ORIGIN_WORDS: [i64; 7] = [550, 560, 570, 580, 590, 921, 922];
 
 /// The largest offset of `G92` that [`CoordinateOptions::default`] accepts, in millimetres.
 pub const DEFAULT_MAX_OFFSET_MM: f64 = 100_000.0;
@@ -831,6 +837,7 @@ fn initial_state(
         cycle_to_r: false,
         cycle_moves: 0,
         compensate: false,
+        origins_told: 0,
     }
 }
 
@@ -1156,6 +1163,35 @@ fn check_words(block: &Block, trace: &mut Trace, dialect: Dialect) {
     }
 }
 
+/// A word that moves the origin the positions are measured from, in a reader that does not follow it: told at its first line only,
+/// as some programs write the work system again and again.
+fn tell_origin_change(code: i64, line: usize, st: &mut State, trace: &mut Trace) {
+    let Some(at) = ORIGIN_WORDS.iter().position(|&word| word == code) else {
+        return;
+    };
+    if st.origins_told & (1 << at) != 0 {
+        return;
+    }
+    st.origins_told |= 1 << at;
+    let message = match code {
+        921 | 922 => format!(
+            "G92.{} cancels the offset of G92, which is not followed: the machine may move from another origin than the one read",
+            code % 10
+        ),
+        _ => format!(
+            "G{} selects another work origin, which is not followed: the positions are read as written",
+            code / 10
+        ),
+    };
+    diag(
+        trace,
+        line,
+        Severity::Warning,
+        codes::ORIGIN_CHANGED,
+        message,
+    );
+}
+
 fn run_block(block: &Block, st: &mut State, trace: &mut Trace, dialect: Dialect) {
     let scale = |st: &State, v: f64| if st.inches { v * MM_PER_INCH } else { v };
     // the units of the block come first, wherever G20/G21 are written: the feed of `F10 G20` is in inches (as the controller reads it)
@@ -1259,8 +1295,11 @@ fn run_block(block: &Block, st: &mut State, trace: &mut Trace, dialect: Dialect)
                             "only the XY plane (G17) is supported for arcs: the arcs after G18/G19 are drawn as lines",
                         );
                     }
-                    40 | 400 | 540 | 550 | 560 | 570 | 580 | 590 | 921 | 922 | 940 | 500 | 610
-                    | 640 | 490 => {}
+                    40 | 400 | 540 | 940 | 500 | 610 | 640 | 490 => {}
+                    // the offsets are not followed here (see `coordinate_word` for the reader that does)
+                    550 | 560 | 570 | 580 | 590 | 921 | 922 => {
+                        tell_origin_change(code, block.line, st, trace);
+                    }
                     // The words of these blocks are not a move of the modal motion: reading them as one would invent a cut.
                     // Their effect on the position is not tracked, so what comes after may be offset.
                     280 | 300 | 920 | 530 | 100 | 380..=395 => {
