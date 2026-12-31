@@ -6,7 +6,8 @@
 //! The solder mask: the openings, as a Gerber layer. They come from the mask layer of the design (each opening grown by a margin) or, when there is none, from the pads of the
 //! copper (flashed circles, rectangles and obrounds; tracks stay covered), each grown by the margin. Silkscreen is not produced.
 
-use eh3d_geometry::scene::{Scene, Shape};
+use eh3d_geometry::scene::{from_gerber_with, Scene, SceneOptions, Shape};
+use eh3d_parser_gerber::{GerberFile, Operation, Polarity};
 use std::collections::BTreeMap;
 
 fn finite(s: &Shape) -> bool {
@@ -55,17 +56,90 @@ fn grow(s: &Shape, m: f64) -> Option<Shape> {
     }
 }
 
+/// Which shapes of the source are opened.
+#[derive(Clone, Copy, PartialEq)]
+enum Source {
+    /// Every shape of a mask layer.
+    Mask,
+    /// Every shape of the flashes of a copper layer.
+    Pads,
+    /// The discs, rectangles and obrounds of a copper scene, where nothing else says it is a pad.
+    Copper,
+}
+
 /// The openings of the mask. With `mask` they are its shapes grown by `margin_mm`; without, the pads of `copper` grown by it.
+///
+/// A scene does not say which of its tracks and regions belong to a pad, so a pad drawn by a macro aperture (the rounded
+/// pads of KiCad, for one) is not opened whole here: use [`openings_from_gerber`], which reads the file.
 pub fn openings(copper: &Scene, mask: Option<&Scene>, margin_mm: f64) -> Result<Scene, String> {
+    match mask {
+        Some(m) => open(m, Source::Mask, margin_mm),
+        None => open(copper, Source::Copper, margin_mm),
+    }
+}
+
+/// Like [`openings`] from the file of the copper layer: without `mask` every shape of every flash is a pad and is
+/// opened, the outlines, discs and lines of a macro aperture included; tracks, arcs and regions stay covered. Block
+/// apertures and step and repeat are not drawn, and the notes say so.
+pub fn openings_from_gerber(
+    copper: &GerberFile,
+    options: &SceneOptions,
+    mask: Option<&Scene>,
+    margin_mm: f64,
+) -> Result<Scene, String> {
+    if let Some(m) = mask {
+        return open(m, Source::Mask, margin_mm);
+    }
+    let (mut pads, mut covered) = (copper.clone(), 0usize);
+    let (mut region, mut clear) = (false, false);
+    pads.commands.retain(|c| match &c.op {
+        Operation::RegionStart => {
+            region = true;
+            covered += usize::from(!clear);
+            false
+        }
+        Operation::RegionEnd => {
+            region = false;
+            false
+        }
+        Operation::Line { .. } | Operation::Arc { .. } => {
+            covered += usize::from(!region && !clear);
+            false
+        }
+        Operation::Move { .. } => false,
+        Operation::Polarity(p) => {
+            clear = *p == Polarity::Clear;
+            false
+        }
+        Operation::Flash { .. } => !clear,
+        _ => true,
+    });
+    let drawn = from_gerber_with(&pads, options);
+    let mut out = open(&drawn, Source::Pads, margin_mm)?;
+    if covered > 0 {
+        out.notes.insert(0, covered_note(covered));
+    }
+    // a hole of an aperture changes nothing: the pad is opened whole
+    out.notes.extend(
+        drawn
+            .notes
+            .into_iter()
+            .filter(|n| n != "the hole of an aperture is not drawn"),
+    );
+    Ok(out)
+}
+
+fn covered_note(count: usize) -> String {
+    format!("{count} tracks and regions of copper stay covered by the mask")
+}
+
+fn open(source: &Scene, kind: Source, margin_mm: f64) -> Result<Scene, String> {
     if !(margin_mm.is_finite() && (-1.0..=1.0).contains(&margin_mm)) {
         return Err(format!(
             "mask_margin_mm is {margin_mm}: it must be from -1 to 1"
         ));
     }
-    let (source, from_mask) = match mask {
-        Some(m) => (m, true),
-        None => (copper, false),
-    };
+    let from_mask = kind == Source::Mask;
     let mut out = Scene::default();
     let (mut skipped_tracks, mut vanished, mut regions) = (0usize, 0usize, 0usize);
     for (i, s) in source.shapes.iter().enumerate() {
@@ -76,7 +150,7 @@ pub fn openings(copper: &Scene, mask: Option<&Scene>, margin_mm: f64) -> Result<
                 i + 1
             ));
         }
-        if !from_mask && matches!(s, Shape::Stroke { .. } | Shape::Region { .. }) {
+        if kind == Source::Copper && matches!(s, Shape::Stroke { .. } | Shape::Region { .. }) {
             skipped_tracks += 1;
             continue;
         }
@@ -112,9 +186,7 @@ pub fn openings(copper: &Scene, mask: Option<&Scene>, margin_mm: f64) -> Result<
         });
     }
     if skipped_tracks > 0 {
-        out.notes.push(format!(
-            "{skipped_tracks} tracks and regions of copper stay covered by the mask"
-        ));
+        out.notes.push(covered_note(skipped_tracks));
     }
     if vanished > 0 {
         out.notes.push(format!(

@@ -32,11 +32,20 @@
 //! A point is moved by at most half a grid step, and so is a crossing point; the area of the result differs from the
 //! exact area by about the perimeter times the grid. With the default grid of one millionth of a unit that is far
 //! below what a board needs. A coordinate whose distance to the origin is more than 2^40 grids is refused with
-//! [`BooleanError::OutOfRange`]. The cost is quadratic in the number of edges that overlap in X; a pair of regions
-//! with more than [`BooleanOptions::max_edges`] edges is refused with [`BooleanError::TooComplex`].
+//! [`BooleanError::OutOfRange`].
+//!
+//! # Limits
+//!
+//! Edges are only compared with the ones near them (a grid of cells), so a copper plane with thousands of holes is
+//! worked out; edges that are long next to the others are still compared with all of them. A pair of regions with more
+//! than [`BooleanOptions::max_edges`] edges is refused with [`BooleanError::TooComplex`], which says both figures,
+//! before anything else is done with them; an operation that takes longer than [`BooleanOptions::max_ms`] is refused
+//! with [`BooleanError::TooSlow`]. There is no partial result in either case: a caller must not show the first region
+//! as if it were the result.
 
 use crate::polygon::{Pt, Region};
 use std::collections::BTreeMap;
+use std::time::Instant;
 
 /// What to do with two regions.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -58,13 +67,17 @@ pub struct BooleanOptions {
     pub grid: f64,
     /// The most edges of the two regions together.
     pub max_edges: usize,
+    /// The most milliseconds one operation may take, its new tries on other grids included (`u64::MAX` takes the
+    /// limit away).
+    pub max_ms: u64,
 }
 
 impl Default for BooleanOptions {
     fn default() -> Self {
         BooleanOptions {
             grid: 1e-6,
-            max_edges: 20_000,
+            max_edges: 100_000,
+            max_ms: 30_000,
         }
     }
 }
@@ -76,8 +89,12 @@ pub enum BooleanError {
     BadGrid,
     /// A point is not finite or is farther from the origin than 2^40 grids.
     OutOfRange,
-    /// The regions have more edges than `max_edges`.
-    TooComplex,
+    /// More edges than the limit: `edges` is the number that was reached and `limit` the most allowed. For an
+    /// operation on two regions they are the edges of both and `max_edges`; an offset also counts the points of its
+    /// contours and the pieces they are cut into, against multiples of `max_edges`.
+    TooComplex { edges: usize, limit: usize },
+    /// The operation took longer than `max_ms` milliseconds.
+    TooSlow { max_ms: u64 },
     /// Some edges of the result could not be joined into closed rings, which happens when the rings of an input cross
     /// each other or themselves. [`combine`] returns the rings that did close and counts the others in
     /// [`Combined::dropped_edges`]; the four short functions refuse instead.
@@ -86,16 +103,22 @@ pub enum BooleanError {
 
 impl std::fmt::Display for BooleanError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(match self {
-            BooleanError::BadGrid => "the grid must be a number above zero",
+        match self {
+            BooleanError::BadGrid => f.write_str("the grid must be a number above zero"),
             BooleanError::OutOfRange => {
-                "a point is not finite or is too far from the origin for the grid"
+                f.write_str("a point is not finite or is too far from the origin for the grid")
             }
-            BooleanError::TooComplex => "the regions have more edges than the limit",
-            BooleanError::Unjoinable => {
-                "edges of the result could not be joined into rings: the rings of an input cross"
+            BooleanError::TooComplex { edges, limit } => write!(
+                f,
+                "the regions need {edges} edges and the limit is {limit} (max_edges)"
+            ),
+            BooleanError::TooSlow { max_ms } => {
+                write!(f, "the operation took longer than {max_ms} ms (max_ms)")
             }
-        })
+            BooleanError::Unjoinable => f.write_str(
+                "edges of the result could not be joined into rings: the rings of an input cross",
+            ),
+        }
     }
 }
 
@@ -160,9 +183,115 @@ fn inside2(rings: &[Vec<IPt>], m: IPt) -> bool {
     inside
 }
 
-/// Rings snapped to the grid, without repeated points, closing points or rings of no area, and oriented so the
-/// filled side is on the left (outer rings counterclockwise, holes clockwise).
-fn prepare(region: &Region, anchor: Pt, grid: f64) -> Result<Vec<Vec<IPt>>, BooleanError> {
+/// The time an operation started and how long it may take.
+#[derive(Debug, Clone, Copy)]
+struct Deadline {
+    started: Instant,
+    max_ms: u64,
+}
+
+impl Deadline {
+    fn new(max_ms: u64) -> Deadline {
+        Deadline {
+            started: Instant::now(),
+            max_ms,
+        }
+    }
+
+    fn check(&self) -> Result<(), BooleanError> {
+        if self.started.elapsed().as_millis() > u128::from(self.max_ms) {
+            Err(BooleanError::TooSlow {
+                max_ms: self.max_ms,
+            })
+        } else {
+            Ok(())
+        }
+    }
+}
+
+/// The most cells a box is written into, or looked for in, before it is taken to be everywhere.
+const WIDE: i64 = 64;
+
+/// Boxes sorted into a grid of cells, so that what is near a box is found without looking at all of them.
+struct Cells {
+    low: IPt,
+    size: IPt,
+    side: i64,
+    cells: Vec<Vec<usize>>,
+    wide: Vec<usize>,
+    len: usize,
+}
+
+impl Cells {
+    /// Boxes `[min x, min y, max x, max y]`.
+    fn new(boxes: &[[i64; 4]]) -> Cells {
+        let all = boxes
+            .iter()
+            .fold([i64::MAX, i64::MAX, i64::MIN, i64::MIN], |a, b| {
+                [
+                    a[0].min(b[0]),
+                    a[1].min(b[1]),
+                    a[2].max(b[2]),
+                    a[3].max(b[3]),
+                ]
+            });
+        let all = if boxes.is_empty() { [0; 4] } else { all };
+        let side = ((boxes.len() as f64).sqrt() as i64).clamp(1, 1024);
+        let mut grid = Cells {
+            low: (all[0], all[1]),
+            size: ((all[2] - all[0]) / side + 1, (all[3] - all[1]) / side + 1),
+            side,
+            cells: vec![Vec::new(); (side * side) as usize],
+            wide: Vec::new(),
+            len: boxes.len(),
+        };
+        for (i, b) in boxes.iter().enumerate() {
+            let [x0, y0, x1, y1] = grid.span(*b);
+            if (x1 - x0 + 1) * (y1 - y0 + 1) > WIDE {
+                grid.wide.push(i);
+                continue;
+            }
+            for y in y0..=y1 {
+                for x in x0..=x1 {
+                    grid.cells[(y * side + x) as usize].push(i);
+                }
+            }
+        }
+        grid
+    }
+
+    /// The cells a box covers, `[first x, first y, last x, last y]`.
+    fn span(&self, b: [i64; 4]) -> [i64; 4] {
+        let at = |v: i64, low: i64, size: i64| ((v - low) / size).clamp(0, self.side - 1);
+        [
+            at(b[0], self.low.0, self.size.0),
+            at(b[1], self.low.1, self.size.1),
+            at(b[2], self.low.0, self.size.0),
+            at(b[3], self.low.1, self.size.1),
+        ]
+    }
+
+    /// Puts in `out`, in order and once each, the boxes that can meet `query`.
+    fn near(&self, query: [i64; 4], out: &mut Vec<usize>) {
+        out.clear();
+        let [x0, y0, x1, y1] = self.span(query);
+        if (x1 - x0 + 1) * (y1 - y0 + 1) > WIDE {
+            out.extend(0..self.len);
+            return;
+        }
+        for y in y0..=y1 {
+            for x in x0..=x1 {
+                out.extend_from_slice(&self.cells[(y * self.side + x) as usize]);
+            }
+        }
+        out.extend_from_slice(&self.wide);
+        out.sort_unstable();
+        out.dedup();
+    }
+}
+
+/// Rings snapped to the grid, without repeated points, closing points or rings of no area.
+fn snap(region: &Region, anchor: Pt, grid: f64) -> Result<Vec<Vec<IPt>>, BooleanError> {
     let mut rings: Vec<Vec<IPt>> = Vec::new();
     for ring in &region.rings {
         let mut pts: Vec<IPt> = Vec::with_capacity(ring.len());
@@ -179,31 +308,41 @@ fn prepare(region: &Region, anchor: Pt, grid: f64) -> Result<Vec<Vec<IPt>>, Bool
             rings.push(pts);
         }
     }
+    Ok(rings)
+}
+
+/// Turns the rings so the filled side is on the left (outer rings counterclockwise, holes clockwise).
+fn orient(rings: &mut [Vec<IPt>], deadline: &Deadline) -> Result<(), BooleanError> {
     // the depth of each ring decides the way it turns; a ring whose box does not hold the probe cannot hold the ring
     let boxes: Vec<[i64; 4]> = rings.iter().map(|r| ring_box(r)).collect();
-    let depths: Vec<usize> = rings
-        .iter()
-        .enumerate()
-        .map(|(i, ring)| {
-            let probe = clear_probe(&rings, &boxes, i);
-            rings
-                .iter()
-                .enumerate()
-                .filter(|(j, other)| {
-                    *j != i
-                        && in_box(boxes[*j], probe)
-                        && inside2(std::slice::from_ref(*other), probe)
-                })
-                .count()
-        })
-        .collect();
+    let cells = Cells::new(&boxes);
+    let mut near = Vec::new();
+    let mut depths = Vec::with_capacity(rings.len());
+    for i in 0..rings.len() {
+        deadline.check()?;
+        let probe = clear_probe(rings, &boxes, &cells, i);
+        cells.near(point_box(probe), &mut near);
+        let depth = near
+            .iter()
+            .filter(|&&j| {
+                j != i && in_box(boxes[j], probe) && inside2(std::slice::from_ref(&rings[j]), probe)
+            })
+            .count();
+        depths.push(depth);
+    }
     for (ring, depth) in rings.iter_mut().zip(depths) {
         let ccw = ring_area2(ring) > 0;
         if ccw != (depth % 2 == 0) {
             ring.reverse();
         }
     }
-    Ok(rings)
+    Ok(())
+}
+
+/// The box of a point given in doubled coordinates, for the cells of boxes in grid coordinates.
+fn point_box(m: IPt) -> [i64; 4] {
+    let p = (m.0.div_euclid(2), m.1.div_euclid(2));
+    [p.0, p.1, p.0, p.1]
 }
 
 /// Whether the doubled point `m` lies on an edge of a ring.
@@ -225,20 +364,21 @@ const PROBE_TRIES: usize = 64;
 
 /// The doubled middle of an edge of ring `i` that lies on no other ring: the longest edge, or the first of the
 /// others when rings share that one.
-fn clear_probe(rings: &[Vec<IPt>], boxes: &[[i64; 4]], i: usize) -> IPt {
+fn clear_probe(rings: &[Vec<IPt>], boxes: &[[i64; 4]], cells: &Cells, i: usize) -> IPt {
     let ring = &rings[i];
     let longest = probe_point(ring);
     let others = (0..ring.len().min(PROBE_TRIES)).map(|k| {
         let (a, b) = (ring[k], ring[(k + 1) % ring.len()]);
         (a.0 + b.0, a.1 + b.1)
     });
+    let mut near = Vec::new();
     std::iter::once(longest)
         .chain(others)
         .find(|&m| {
-            !rings
+            cells.near(point_box(m), &mut near);
+            !near
                 .iter()
-                .enumerate()
-                .any(|(j, other)| j != i && in_box(boxes[j], m) && on_ring(other, m))
+                .any(|&j| j != i && in_box(boxes[j], m) && on_ring(&rings[j], m))
         })
         .unwrap_or(longest)
 }
@@ -491,7 +631,7 @@ fn cluster_map(mut pts: Vec<IPt>) -> BTreeMap<IPt, IPt> {
 
 fn sort_along(a: IPt, b: IPt, pts: &mut Vec<IPt>) {
     let (dx, dy) = (i128::from(b.0 - a.0), i128::from(b.1 - a.1));
-    pts.sort_by_key(|p| dx * i128::from(p.0 - a.0) + dy * i128::from(p.1 - a.1));
+    pts.sort_by_key(|p| (dx * i128::from(p.0 - a.0) + dy * i128::from(p.1 - a.1), *p));
     pts.dedup();
 }
 
@@ -501,6 +641,16 @@ pub fn combine(
     a: &Region,
     b: &Region,
     options: &BooleanOptions,
+) -> Result<Combined, BooleanError> {
+    combine_by(op, a, b, options, &Deadline::new(options.max_ms))
+}
+
+fn combine_by(
+    op: Operation,
+    a: &Region,
+    b: &Region,
+    options: &BooleanOptions,
+    deadline: &Deadline,
 ) -> Result<Combined, BooleanError> {
     if options.grid.is_nan() || options.grid <= 0.0 || !options.grid.is_finite() {
         return Err(BooleanError::BadGrid);
@@ -521,12 +671,17 @@ pub fn combine(
         Some(_) => return Err(BooleanError::OutOfRange),
         None => (0.0, 0.0),
     };
-    let ra = prepare(a, anchor, options.grid)?;
-    let rb = prepare(b, anchor, options.grid)?;
+    let mut ra = snap(a, anchor, options.grid)?;
+    let mut rb = snap(b, anchor, options.grid)?;
     let edge_count: usize = ra.iter().chain(rb.iter()).map(Vec::len).sum();
     if edge_count > options.max_edges {
-        return Err(BooleanError::TooComplex);
+        return Err(BooleanError::TooComplex {
+            edges: edge_count,
+            limit: options.max_edges,
+        });
     }
+    orient(&mut ra, deadline)?;
+    orient(&mut rb, deadline)?;
     let mut segs: Vec<Seg> = Vec::with_capacity(edge_count);
     for (source, rings) in [(0u8, &ra), (1u8, &rb)] {
         for ring in rings {
@@ -539,27 +694,24 @@ pub fn combine(
             }
         }
     }
-    // cut every edge where another edge meets it; the edges are looked at in order of their smallest x so the
-    // search stops early
+    // cut every edge where another edge meets it; only the edges of the cells near it are looked at
     let mut cuts: Vec<Vec<IPt>> = vec![Vec::new(); segs.len()];
-    let mut order: Vec<usize> = (0..segs.len()).collect();
-    order.sort_by_key(|&i| segs[i].a.0.min(segs[i].b.0));
-    for (k, &i) in order.iter().enumerate() {
-        let si = segs[i];
-        let max_x = si.a.0.max(si.b.0);
-        let (min_y, max_y) = (si.a.1.min(si.b.1), si.a.1.max(si.b.1));
-        for &j in &order[k + 1..] {
-            let sj = segs[j];
-            if sj.a.0.min(sj.b.0) > max_x {
-                break;
-            }
-            if sj.a.1.min(sj.b.1) > max_y || sj.a.1.max(sj.b.1) < min_y {
+    let boxes: Vec<[i64; 4]> = segs.iter().map(|s| ring_box(&[s.a, s.b])).collect();
+    let cells = Cells::new(&boxes);
+    let mut near = Vec::new();
+    let (mut ci, mut cj) = (Vec::new(), Vec::new());
+    for (i, si) in segs.iter().enumerate() {
+        deadline.check()?;
+        let b = boxes[i];
+        cells.near(b, &mut near);
+        for &j in &near {
+            let o = boxes[j];
+            if j <= i || o[0] > b[2] || o[2] < b[0] || o[1] > b[3] || o[3] < b[1] {
                 continue;
             }
-            let (mut ci, mut cj) = (Vec::new(), Vec::new());
-            split_points(&si, &sj, &mut ci, &mut cj);
-            cuts[i].extend(ci);
-            cuts[j].extend(cj);
+            split_points(si, &segs[j], &mut ci, &mut cj);
+            cuts[i].append(&mut ci);
+            cuts[j].append(&mut cj);
         }
     }
     // snap rounding: a corner of any ring that lies within one grid step of an edge cuts that edge, so edges that
@@ -567,17 +719,18 @@ pub fn combine(
     let mut corners: Vec<IPt> = segs.iter().map(|s| s.a).collect();
     corners.sort_unstable();
     corners.dedup();
+    let corner_boxes: Vec<[i64; 4]> = corners.iter().map(|c| [c.0, c.1, c.0, c.1]).collect();
+    let corner_cells = Cells::new(&corner_boxes);
     for (i, s) in segs.iter().enumerate() {
-        let (lo, hi) = (s.a.0.min(s.b.0) - 1, s.a.0.max(s.b.0) + 1);
-        let (ylo, yhi) = (s.a.1.min(s.b.1) - 1, s.a.1.max(s.b.1) + 1);
+        deadline.check()?;
+        let (lo, hi) = (boxes[i][0] - 1, boxes[i][2] + 1);
+        let (ylo, yhi) = (boxes[i][1] - 1, boxes[i][3] + 1);
         let (dx, dy) = (i128::from(s.b.0 - s.a.0), i128::from(s.b.1 - s.a.1));
         let len2 = dx * dx + dy * dy;
-        let first = corners.partition_point(|c| c.0 < lo);
-        for &v in &corners[first..] {
-            if v.0 > hi {
-                break;
-            }
-            if v.1 < ylo || v.1 > yhi || v == s.a || v == s.b {
+        corner_cells.near([lo, ylo, hi, yhi], &mut near);
+        for &k in &near {
+            let v = corners[k];
+            if v.0 < lo || v.0 > hi || v.1 < ylo || v.1 > yhi || v == s.a || v == s.b {
                 continue;
             }
             let c = cross(s.a, s.b, v).abs();
@@ -626,7 +779,10 @@ pub fn combine(
     // keep or drop each piece
     let (in_ra, in_rb) = (Strips::of_rings(&ra), Strips::of_rings(&rb));
     let mut kept: Vec<(IPt, IPt)> = Vec::new();
-    for ((p, q), e) in &pieces {
+    for (n, ((p, q), e)) in pieces.iter().enumerate() {
+        if n % 256 == 0 {
+            deadline.check()?;
+        }
         let (da, db) = (e.net[0].signum(), e.net[1].signum());
         let mid = (p.0 + q.0, p.1 + q.1);
         let direction: i32; // 1 = from p to q
@@ -837,6 +993,7 @@ pub(crate) fn oriented(
     if options.grid.is_nan() || options.grid <= 0.0 || !options.grid.is_finite() {
         return Err(BooleanError::BadGrid);
     }
+    let deadline = Deadline::new(options.max_ms);
     let all: Vec<Pt> = region.rings.iter().flatten().copied().collect();
     let anchor = anchor_of(&all)?;
     let mut rings: Vec<(Vec<Pt>, Vec<IPt>, bool)> = Vec::new();
@@ -864,7 +1021,10 @@ pub(crate) fn oriented(
         rings.push((pts, grid, solid));
     }
     if edges > options.max_edges {
-        return Err(BooleanError::TooComplex);
+        return Err(BooleanError::TooComplex {
+            edges,
+            limit: options.max_edges,
+        });
     }
     let boxes: Vec<[i64; 4]> = rings.iter().map(|r| ring_box(&r.1)).collect();
     let mut reverse = vec![false; rings.len()];
@@ -872,6 +1032,7 @@ pub(crate) fn oriented(
         if !solid {
             continue;
         }
+        deadline.check()?;
         let mut depth = 0usize;
         for k in 0..ring.len() {
             let (a, b) = (ring[k], ring[(k + 1) % ring.len()]);
@@ -971,7 +1132,15 @@ const MAX_ROUNDS: usize = 32;
 /// Cuts the pieces until none crosses, touches or passes within a grid step of a corner of another. The points a
 /// cut makes are moved to the grid, which can make new meetings, so it goes on until a round changes nothing. A
 /// pair of pieces that did not change in the round before is not looked at again.
-fn arrange(mut pieces: Vec<Piece>, max_pieces: usize) -> Result<Vec<Piece>, BooleanError> {
+fn arrange(
+    mut pieces: Vec<Piece>,
+    max_pieces: usize,
+    deadline: &Deadline,
+) -> Result<Vec<Piece>, BooleanError> {
+    let too_many = |edges: usize| BooleanError::TooComplex {
+        edges,
+        limit: max_pieces,
+    };
     for _ in 0..MAX_ROUNDS {
         let segs: Vec<Seg> = pieces
             .iter()
@@ -987,6 +1156,7 @@ fn arrange(mut pieces: Vec<Piece>, max_pieces: usize) -> Result<Vec<Piece>, Bool
         order.sort_by_key(|&i| segs[i].a.0);
         let (mut ci, mut cj) = (Vec::new(), Vec::new());
         for (k, &i) in order.iter().enumerate() {
+            deadline.check()?;
             let si = segs[i];
             let max_x = si.b.0;
             let (min_y, max_y) = (si.a.1.min(si.b.1), si.a.1.max(si.b.1));
@@ -1007,7 +1177,7 @@ fn arrange(mut pieces: Vec<Piece>, max_pieces: usize) -> Result<Vec<Piece>, Bool
                 cuts[j].append(&mut cj);
             }
             if found > max_pieces {
-                return Err(BooleanError::TooComplex);
+                return Err(too_many(found));
             }
         }
         // snap rounding, as in `combine`: a corner within one grid step of a piece cuts it
@@ -1021,6 +1191,7 @@ fn arrange(mut pieces: Vec<Piece>, max_pieces: usize) -> Result<Vec<Piece>, Bool
         corners.dedup_by_key(|c| c.0);
         corners.reverse();
         for (i, s) in segs.iter().enumerate() {
+            deadline.check()?;
             let (lo, hi) = (s.a.0 - 1, s.b.0 + 1);
             let (ylo, yhi) = (s.a.1.min(s.b.1) - 1, s.a.1.max(s.b.1) + 1);
             let (dx, dy) = (i128::from(s.b.0 - s.a.0), i128::from(s.b.1 - s.a.1));
@@ -1042,7 +1213,7 @@ fn arrange(mut pieces: Vec<Piece>, max_pieces: usize) -> Result<Vec<Piece>, Bool
                 }
             }
             if found > max_pieces {
-                return Err(BooleanError::TooComplex);
+                return Err(too_many(found));
             }
         }
         let snapped = cluster_map(
@@ -1076,7 +1247,7 @@ fn arrange(mut pieces: Vec<Piece>, max_pieces: usize) -> Result<Vec<Piece>, Bool
         }
         pieces = merged(next);
         if pieces.len() > max_pieces {
-            return Err(BooleanError::TooComplex);
+            return Err(too_many(pieces.len()));
         }
         if !any {
             return Ok(pieces);
@@ -1087,12 +1258,15 @@ fn arrange(mut pieces: Vec<Piece>, max_pieces: usize) -> Result<Vec<Piece>, Bool
 
 /// The region of the points round which the closed rings turn a positive number of times. The rings may cross each
 /// other and themselves. All of them are handled at once, so no point is rounded to the grid twice. More than
-/// `max_pieces` cuts or pieces is refused with [`BooleanError::TooComplex`].
+/// `max_pieces` cuts or pieces is refused with [`BooleanError::TooComplex`], and more than `max_ms` milliseconds
+/// with [`BooleanError::TooSlow`].
 pub(crate) fn fill_positive(
     rings: &[Vec<Pt>],
     grid: f64,
     max_pieces: usize,
+    max_ms: u64,
 ) -> Result<Region, BooleanError> {
+    let deadline = Deadline::new(max_ms);
     if grid.is_nan() || grid <= 0.0 || !grid.is_finite() {
         return Err(BooleanError::BadGrid);
     }
@@ -1114,10 +1288,13 @@ pub(crate) fn fill_positive(
             }
         }
     }
-    let pieces = arrange(merged(pieces), max_pieces)?;
+    let pieces = arrange(merged(pieces), max_pieces, &deadline)?;
     let strips = Strips::new(pieces.iter().map(|p| (p.a, p.b, p.weight)).collect());
     let mut kept: Vec<(IPt, IPt)> = Vec::new();
     for (i, p) in pieces.iter().enumerate() {
+        if i % 256 == 0 {
+            deadline.check()?;
+        }
         let beside = strips.winding((p.a.0 + p.b.0, p.a.1 + p.b.1), i);
         // `beside` is the winding right of a piece that goes up, left of one that goes down and above a horizontal
         // one, which is its left
@@ -1151,7 +1328,8 @@ fn settled(
     b: &Region,
     options: &BooleanOptions,
 ) -> Result<Region, BooleanError> {
-    let first = combine(op, a, b, options)?;
+    let deadline = Deadline::new(options.max_ms);
+    let first = combine_by(op, a, b, options, &deadline)?;
     if first.dropped_edges == 0 {
         return Ok(first.region);
     }
@@ -1161,10 +1339,10 @@ fn settled(
             continue;
         }
         let again = BooleanOptions { grid, ..*options };
-        if let Ok(c) = combine(op, a, b, &again) {
-            if c.dropped_edges == 0 {
-                return Ok(c.region);
-            }
+        match combine_by(op, a, b, &again, &deadline) {
+            Ok(c) if c.dropped_edges == 0 => return Ok(c.region),
+            Err(e @ BooleanError::TooSlow { .. }) => return Err(e),
+            _ => {}
         }
     }
     Err(BooleanError::Unjoinable)
@@ -1351,20 +1529,20 @@ mod tests {
         let a = Region::rectangle(0.0, 0.0, 4.0, 4.0);
         let b = Region::rectangle(2.0, 2.0, 6.0, 6.0);
         let mut rings = vec![a.rings[0].clone(), b.rings[0].clone()];
-        let both = fill_positive(&rings, 1e-6, 1000).unwrap();
+        let both = fill_positive(&rings, 1e-6, 1000, u64::MAX).unwrap();
         assert_eq!(both, union(&a, &b, &opts()).unwrap());
         // the same ring twice is the same ring
         rings.push(a.rings[0].clone());
-        assert_eq!(fill_positive(&rings, 1e-6, 1000).unwrap(), both);
+        assert_eq!(fill_positive(&rings, 1e-6, 1000, u64::MAX).unwrap(), both);
         // a clockwise ring takes away
         rings.truncate(1);
         rings.push(b.rings[0].iter().rev().copied().collect());
-        let less = fill_positive(&rings, 1e-6, 1000).unwrap();
+        let less = fill_positive(&rings, 1e-6, 1000, u64::MAX).unwrap();
         assert_eq!(less, difference(&a, &b, &opts()).unwrap());
-        assert_eq!(
-            fill_positive(&rings, 1e-6, 3),
-            Err(BooleanError::TooComplex)
-        );
+        assert!(matches!(
+            fill_positive(&rings, 1e-6, 3, u64::MAX),
+            Err(BooleanError::TooComplex { limit: 3, .. })
+        ));
     }
 
     #[test]
@@ -1439,8 +1617,9 @@ mod tests {
             max_edges: 5,
             ..opts()
         };
-        assert_eq!(union(&a, &a, &small), Err(BooleanError::TooComplex));
-        assert!(BooleanError::TooComplex.to_string().contains("limit"));
+        let refused = BooleanError::TooComplex { edges: 8, limit: 5 };
+        assert_eq!(union(&a, &a, &small), Err(refused));
+        assert!(refused.to_string().contains("limit"));
         assert!(BooleanError::Unjoinable.to_string().contains("cross"));
     }
 

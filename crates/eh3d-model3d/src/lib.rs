@@ -154,6 +154,9 @@ pub enum NoteKind {
     /// A face on a surface of revolution or of linear extrusion; only checked against files written
     /// for the tests.
     SweptSurfaceUnverified,
+    /// The surface of a STEP solid is not closed (a face is missing or does not meet its neighbours): it is loaded
+    /// as it is, and its volume and which side is outside cannot be trusted. The detail is the name of the solid.
+    OpenSolid,
 }
 
 /// A note of a reading.
