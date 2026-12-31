@@ -23,7 +23,8 @@
 //!
 //! Reading the names never fails the reading of the solids: a reference that leads nowhere or a
 //! chain of occurrences that turns round is left where it stops. The chains are followed no more
-//! than [`MAX_DEPTH`] levels up and no more than [`MAX_PATHS`] paths for a solid are kept.
+//! than [`MAX_DEPTH`] levels up. A solid placed on more than [`MAX_PATHS`] paths is refused: none of
+//! its places is left out in silence.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -38,7 +39,7 @@ type Step = (String, Option<Affine>);
 pub const MAX_DEPTH: usize = 32;
 
 /// The most paths of occurrences that are kept for one solid.
-pub const MAX_PATHS: usize = 64;
+pub const MAX_PATHS: usize = 1024;
 
 /// The most characters of a name.
 const MAX_CHARS: usize = 200;
@@ -390,7 +391,8 @@ impl<'a, 'm> Index<'a, 'm> {
     /// occurrences, the last one placed first in `trail`, with the motion of the whole chain when
     /// it is `complete` (it reaches a top product) and every occurrence of it has one.
     fn emit(&self, top: Option<usize>, trail: &[Step], complete: bool, out: &mut Vec<Step>) {
-        if out.len() >= MAX_PATHS {
+        // one more than the most, so that too many places are seen and refused
+        if out.len() > MAX_PATHS {
             return;
         }
         let top_name = top.map_or_else(String::new, |d| self.product_of(d).0);
@@ -432,7 +434,7 @@ impl<'a, 'm> Index<'a, 'm> {
         out: &mut Vec<Step>,
         steps: &mut usize,
     ) {
-        if out.len() >= MAX_PATHS {
+        if out.len() > MAX_PATHS {
             return;
         }
         let above: &[usize] = self.placed.get(&definition).map_or(&[][..], Vec::as_slice);
@@ -443,7 +445,12 @@ impl<'a, 'm> Index<'a, 'm> {
             return;
         }
         for &occurrence in above {
-            if *steps >= MAX_STEPS || out.len() >= MAX_PATHS {
+            if *steps >= MAX_STEPS {
+                // past the most: the walk was cut short, which the caller has to know
+                *steps = MAX_STEPS + 1;
+                return;
+            }
+            if out.len() > MAX_PATHS {
                 return;
             }
             *steps += 1;
@@ -508,7 +515,14 @@ pub(super) fn solid_names(reader: &Reader<'_>, solids: &[usize]) -> Result<Vec<S
             names.product = product;
             names.product_id = product_id;
             let mut found: Vec<Step> = Vec::new();
-            index.paths(d, &mut Vec::new(), &mut vec![d], &mut found, &mut 0);
+            let mut steps = 0;
+            index.paths(d, &mut Vec::new(), &mut vec![d], &mut found, &mut steps);
+            // chains that give no path at all are only cut: there is no place to lose
+            if found.len() > MAX_PATHS || (steps > MAX_STEPS && !found.is_empty()) {
+                return Err(format!(
+                    "#{solid}: the solid has more places in the assemblies than the {MAX_PATHS} that the settings allow"
+                ));
+            }
             path_bytes = found
                 .iter()
                 .fold(path_bytes, |sum, (path, _)| sum.saturating_add(path.len()));

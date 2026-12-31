@@ -20,8 +20,13 @@ pub struct ModalState {
     pub plane: Option<i32>,
     /// `G54` to `G59` as ten times the number (`G54` is 540).
     pub wcs: Option<i32>,
-    /// `G94` or `G95` as ten times the number.
+    /// `G93`, `G94` or `G95` as ten times the number.
     pub feed_mode: Option<i32>,
+    /// Whether a `G92` offset moved the origin (`G92.1` and `G92.2` put it back). Its value depends on where the
+    /// machine was, so [`ModalState::restore_lines`] cannot give it back.
+    pub origin_shifted: bool,
+    /// Whether a tool length offset is on (`G43`, `G43.1`; `G49` ends it). It is not given back either.
+    pub length_offset: bool,
     /// The last `F`.
     pub feed: Option<f64>,
     /// The last of `M3`, `M4`, `M5`.
@@ -44,7 +49,11 @@ impl ModalState {
                         900 | 910 => self.distance = Some(g),
                         170 | 180 | 190 => self.plane = Some(g),
                         540 | 550 | 560 | 570 | 580 | 590 => self.wcs = Some(g),
-                        940 | 950 => self.feed_mode = Some(g),
+                        930 | 940 | 950 => self.feed_mode = Some(g),
+                        920 => self.origin_shifted = true,
+                        921 | 922 => self.origin_shifted = false,
+                        430 | 431 => self.length_offset = true,
+                        490 => self.length_offset = false,
                         _ => {}
                     }
                 }

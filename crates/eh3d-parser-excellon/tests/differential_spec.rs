@@ -36,6 +36,10 @@ fn theirs(text: &str) -> Holes {
 fn both_readers_give_the_holes_of_the_format() {
     // a sibling from before these rules of its readers has 14 codes: there is nothing to compare yet
     if eh3d_bungard_formats::error::Code::ALL.len() < 15 {
+        assert!(
+            std::env::var_os("CI").is_none(),
+            "EH3D-COMMON is older than this comparison, and in CI it is compared with its main branch"
+        );
         eprintln!("EH3D-COMMON is older than this comparison: skipped");
         return;
     }

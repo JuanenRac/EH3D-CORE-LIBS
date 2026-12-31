@@ -27,6 +27,7 @@
 
 use std::fmt::Write as _;
 
+use eh3d_parser_gerber::arc::arc_geometry;
 use eh3d_parser_gerber::{
     Aperture, CoordinateFormat, GerberFile, Mirror, Operation, Point, Polarity, QuadrantMode,
     Units, ZeroOmission,
@@ -71,6 +72,9 @@ pub enum WriteError {
     /// A block aperture uses an aperture that is not defined before it, or two block apertures need each
     /// other.
     BlockOrder(u32),
+    /// The options ask for other units than those of the file. The numbers of the file are written as they are,
+    /// so they would mean another size.
+    UnitsMismatch,
 }
 
 impl std::fmt::Display for WriteError {
@@ -98,6 +102,9 @@ impl std::fmt::Display for WriteError {
             WriteError::BlockOrder(n) => format!(
                 "the block aperture {n} uses an aperture that is not defined before it, or its blocks need each other"
             ),
+            WriteError::UnitsMismatch => {
+                "the units asked for are not those of the file, and nothing is converted".to_owned()
+            }
         };
         f.write_str(&text)
     }
@@ -316,11 +323,22 @@ impl Body<'_> {
                     });
                     self.quadrant = Some(*quadrant);
                 }
-                self.interpolation(if *clockwise { "G02" } else { "G03" });
                 let xy = self.xy(*to)?;
-                let i = coordinate(center_offset.0, self.format)?;
-                let j = coordinate(center_offset.1, self.format)?;
-                self.word(&format!("X{}Y{}I{i}J{j}D01", xy.0, xy.1));
+                // a short arc whose two ends are written alike would be read as a whole circle
+                if *quadrant == QuadrantMode::Multi
+                    && from != to
+                    && self.at.as_ref() == Some(&xy)
+                    && arc_geometry(*from, *to, *center_offset, *clockwise, *quadrant)
+                        .is_some_and(|arc| arc.sweep.abs() < std::f64::consts::PI)
+                {
+                    self.interpolation("G01");
+                    self.word(&format!("X{}Y{}D01", xy.0, xy.1));
+                } else {
+                    self.interpolation(if *clockwise { "G02" } else { "G03" });
+                    let i = coordinate(center_offset.0, self.format)?;
+                    let j = coordinate(center_offset.1, self.format)?;
+                    self.word(&format!("X{}Y{}I{i}J{j}D01", xy.0, xy.1));
+                }
                 self.at = Some(xy);
             }
             Operation::RegionStart => self.word("G36"),
@@ -364,6 +382,13 @@ pub fn write(file: &GerberFile, options: &GerberOptions) -> Result<GerberOutput,
     }
     if !(1..=6).contains(&format.integer_digits) || !(1..=6).contains(&format.decimal_digits) {
         return Err(WriteError::InvalidFormat);
+    }
+    if options
+        .units
+        .zip(file.units)
+        .is_some_and(|(asked, own)| asked != own)
+    {
+        return Err(WriteError::UnitsMismatch);
     }
     let units = options.units.or(file.units).unwrap_or(DEFAULT_UNITS);
 
@@ -617,8 +642,8 @@ M02*
         assert!(text.contains("%FSLAX24Y24*%\n%MOIN*%\n"), "{text}");
         let again = parse(&text);
         assert_eq!(ops(&again), ops(&file));
-        // The options override the file.
-        file.units = Some(Units::Millimetres);
+        // The options say the units of a file that declares none.
+        file.units = None;
         let out = write(
             &file,
             &GerberOptions {

@@ -70,6 +70,7 @@ jobs:
   consumers-list:
     name: Repositories that depend on this one
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     outputs:
       repos: ${{ steps.find.outputs.repos }}
     steps:

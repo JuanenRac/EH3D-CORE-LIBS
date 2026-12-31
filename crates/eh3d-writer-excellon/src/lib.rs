@@ -74,6 +74,9 @@ pub enum WriteError {
     BadRoute,
     /// A comment holds a line break.
     ForbiddenCharacter,
+    /// The options ask for other units than those of the file. The numbers of the file are written as they are,
+    /// so they would mean another size.
+    UnitsMismatch,
 }
 
 impl std::fmt::Display for WriteError {
@@ -90,6 +93,9 @@ impl std::fmt::Display for WriteError {
             WriteError::UndefinedTool(n) => format!("tool {n} is used but not defined"),
             WriteError::BadRoute => "a route needs a tool and at least two points".to_owned(),
             WriteError::ForbiddenCharacter => "a comment holds a line break".to_owned(),
+            WriteError::UnitsMismatch => {
+                "the units asked for are not those of the file, and nothing is converted".to_owned()
+            }
         };
         f.write_str(&text)
     }
@@ -235,6 +241,13 @@ pub fn write(file: &ExcellonFile, options: &ExcellonOptions) -> Result<String, W
             return Err(WriteError::InvalidStyle)
         }
         _ => {}
+    }
+    if options
+        .units
+        .zip(file.units)
+        .is_some_and(|(asked, own)| asked != own)
+    {
+        return Err(WriteError::UnitsMismatch);
     }
     let units = options.units.or(file.units).unwrap_or(DEFAULT_UNITS);
     let zeros = options.zeros.or(file.zeros).unwrap_or(DEFAULT_ZEROS);
@@ -503,8 +516,11 @@ mod tests {
         let again = parse(&text);
         assert_eq!(strip(&again), strip(&file));
         assert_eq!(again.units, Some(Units::Inches));
+        // the options say the units of a file that declares none
+        let mut silent = file.clone();
+        silent.units = None;
         let metric = write_ok(
-            &file,
+            &silent,
             &ExcellonOptions {
                 units: Some(Units::Millimetres),
                 ..Default::default()

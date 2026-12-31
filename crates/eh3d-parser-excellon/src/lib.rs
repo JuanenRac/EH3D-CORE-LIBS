@@ -1121,6 +1121,13 @@ fn body_line(st: &mut State, upper: &str, line: usize) {
             },
             'M' => match digits.parse::<u32>() {
                 Ok(30) => st.file.ended = true,
+                // the tool is down already: the route goes on, and nothing of it is lost
+                Ok(15) if st.current_route.is_some() => st.diag(
+                    line,
+                    Severity::Warning,
+                    codes::COMMAND_IGNORED,
+                    "M15 while the tool is already down: the route goes on",
+                ),
                 Ok(15) => {
                     st.route_down = true;
                     st.current_route = Some(Route {

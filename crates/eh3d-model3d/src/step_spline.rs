@@ -17,11 +17,11 @@
 //! the number of control points and of knots against the limits of the settings, the knots (they
 //! must increase, each with a multiplicity from 1 to the degree plus one that adds up to the number
 //! of control points plus the degree plus one) and the weights (finite and above zero). A
-//! refusal has the code `PHOENIX-CAD-072` and one that goes over a limit `PHOENIX-CAD-073`;
+//! refusal has the code `step-spline` and one that goes over a limit `step-spline-limit`;
 //! nothing here panics and every loop is bounded.
 //!
 //! A curve becomes straight pieces whose chord is nowhere farther from the curve than the
-//! tolerance of the settings (`mesh.step_spline_tolerance_um`). A face on a surface is cut by the
+//! tolerance of the settings (`SplineLimits::tolerance_um`). A face on a surface is cut by the
 //! outline that bounds it, taken to the plane of the parameters `(u, v)`: the region is cut into
 //! triangles from its outline alone, and every edge inside it is then split (the two triangles
 //! beside it are split with it, so no crack opens) while the surface bends away from a straight

@@ -299,8 +299,9 @@ pub(crate) fn draw(def: &MacroDefinition, params: &[f64], at: (f64, f64), k: f64
                 let (c, d, rot) = ((get(2), get(3)), get(4), get(5));
                 let pts = (0..n as usize)
                     .map(|i| {
-                        let a = (rot + 360.0 * i as f64 / n).to_radians();
-                        (c.0 + d / 2.0 * a.cos(), c.1 + d / 2.0 * a.sin())
+                        let a = (360.0 * i as f64 / n).to_radians();
+                        // the rotation is about the origin of the macro, so it moves the centre too
+                        rotate((c.0 + d / 2.0 * a.cos(), c.1 + d / 2.0 * a.sin()), rot)
                     })
                     .collect();
                 place(pts, &mut out);

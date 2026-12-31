@@ -4,6 +4,27 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Changed
+
+- **A writer refuses units other than those of the file (`eh3d-writer-gerber`, `eh3d-writer-excellon`):** the numbers were written as they are under the other unit. Both `WriteError` enums have the new variant `UnitsMismatch`. The options still give the units of a file that declares none.
+- **Post-processor rules must carry their value (`eh3d-post`):** a `spindle_cw` or `spindle_ccw` without `{speed}`, or a `tool_change` without `{tool}`, is refused.
+- **`ModalState` keeps more of the program (`eh3d-parser-gcode`):** `G93`, and the new fields `origin_shifted` (`G92`) and `length_offset` (`G43`).
+
+### Fixed
+
+- **A bad number no longer moves the numbers after it (`eh3d-parser-hpgl`):** the rest of the command is left out, as an error. A pen command also ends where the next one follows without a `;`.
+- **HP-GL details (`eh3d-parser-hpgl`):** small relative moves in user units add up, a pen put down and lifted leaves a dot, a negative radius draws its circle and a pen number out of range is told.
+- **Regions that share an edge are joined (`eh3d-geometry`).**
+- **Arcs and polygons (`eh3d-geometry`):** a single quadrant arc takes the centre the reader works out, the rotation of a macro polygon moves its centre, and a chain that closes on itself is a whole turn.
+- **Quarter circles with rounded coordinates are read (`eh3d-parser-gerber`):** single quadrant arcs a little over 90 degrees were dropped.
+- **Gerber notices (`eh3d-parser-gerber`):** an aperture or macro redefined under its use is an error, `G4` and numbered `G04` comments draw nothing, a multi quadrant arc whose radii differ is told and a rotation or height that is not finite is not taken as a number.
+- **STEP units, places and corners (`eh3d-model3d`):** the unit is the one of the representation context and two units are refused; a solid placed up to 1024 times keeps every place and more is a limit; the corners of a face are counted over all its loops.
+- **Distances on long grids are exact (`eh3d-raster`).**
+- **Where copper comes close is between the two pieces (`eh3d-cam`),** and the lines of a rubout keep the radius of the tool from every edge.
+- **A second `M15` keeps the route (`eh3d-parser-excellon`):** the route before it was dropped.
+- **A very short arc is written as a line (`eh3d-writer-gerber`),** not as ends that read as a whole circle.
+- **Checks:** the comparisons with the other readers fail in the CI instead of being skipped, and the job that lists the consumers has a time limit.
+
 ## [0.2.6] - HP-GL over several lines, origin changes reported
 
 ### Fixed

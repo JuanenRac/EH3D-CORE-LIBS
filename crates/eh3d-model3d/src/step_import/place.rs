@@ -23,7 +23,7 @@
 //! of another kind (`FUNCTIONALLY_DEFINED_TRANSFORMATION`), a placement that cannot be read, an
 //! occurrence with no relationship and a chain that does not reach a top product give no motion,
 //! and nothing is guessed in their place: reading with the placements on refuses the file and
-//! names the solid (see `mesh.step_place_occurrences`).
+//! names the solid (see `StepLimits::place`).
 //!
 //! A solid that no occurrence places can be placed by mapped items instead (see the module
 //! `mapped`).

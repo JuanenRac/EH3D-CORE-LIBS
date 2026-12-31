@@ -13,7 +13,7 @@
 //! does a shell that is reversed (an `ORIENTED_CLOSED_SHELL` with `.F.`). A whole ball or a whole
 //! torus is only a solid when the normal that results points away from the material of the
 //! ball or the tube: with the other side the material would be outside the surface and have no end.
-//! That is not guessed: the reader refuses it with `PHOENIX-CAD-070`.
+//! That is not guessed: the reader refuses it with `step-side`.
 
 use std::f64::consts::{PI, TAU};
 

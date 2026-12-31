@@ -69,8 +69,8 @@ fn the_tool_of_the_lines_keeps_its_radius_from_every_edge() {
                 run[0].1 + (run[1].1 - run[0].1) * t,
             );
             for c in &contours {
-                for k in 0..c.len() {
-                    let d = to_segment(p, c[k], c[(k + 1) % c.len()]);
+                for (&from, &to) in c.iter().zip(c.iter().cycle().skip(1)) {
+                    let d = to_segment(p, from, to);
                     assert!(d >= 1.0 - 1e-3, "{p:?} is {d} from an edge");
                 }
             }

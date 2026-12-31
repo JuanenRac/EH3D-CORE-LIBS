@@ -12,8 +12,9 @@
 //! set how the coordinates of the following `PU` and `PD` are read, until the other one, `IN` or `DF`. One plotter unit is [`UNIT_MM`] of a millimetre and
 //! the origin is the lower left corner (the HP 7475A convention).
 //!
-//! A command ends at a `;` or where the next one starts: a line break is a blank, so a command may go on over several lines, and only a line that starts
-//! with the two letters of a command ends the one before without a `;`.
+//! A command ends at a `;` or where the next one starts: a line break is a blank, so a command may go on over several lines, and a line that starts with
+//! the two letters of a command ends the one before. A pen command also ends where another one the reader knows follows it on the same line.
+//! At the first field of a pen command that is not a number the rest of that command is left out, so no number takes the place of another.
 //!
 //! Nothing here panics on any input, and nothing is dropped in silence: a field that is not a number, a coordinate without its pair, numbers that belong to
 //! no command, a command that changes
@@ -153,12 +154,39 @@ impl Default for ParseLimits {
     }
 }
 
-/// The length in bytes of the first command of `text`, with what ends it: a `;`, or the line breaks before a line that starts a command (two letters).
-/// A line break on its own ends nothing.
+/// Whether the two letters name a pen command (or `IN`/`DF`).
+fn is_pen_command(op: &[u8]) -> bool {
+    NUMERIC
+        .iter()
+        .chain(&["IN", "DF"])
+        .any(|known| known.as_bytes().eq_ignore_ascii_case(op))
+}
+
+/// Whether a command the reader knows starts at `at`, stuck to the numbers of the one before.
+fn starts_stuck(bytes: &[u8], at: usize) -> bool {
+    at.checked_sub(1)
+        .and_then(|before| bytes.get(before))
+        .is_some_and(|&b| b.is_ascii_digit() || b == b'.' || b == b',' || b == b' ' || b == b'\t')
+        && bytes.get(at..at + 2).is_some_and(is_pen_command)
+        // `inf` and `infinity` are bad numbers, not the command `IN`
+        && !bytes.get(at + 2).is_some_and(u8::is_ascii_alphabetic)
+}
+
+/// The length in bytes of the first command of `text`, with what ends it: a `;`, the line breaks before a line that starts a command (two letters), or,
+/// after a pen command, the next command the reader knows. A line break on its own ends nothing.
 fn command_end(text: &str) -> usize {
     let bytes = text.as_bytes();
+    let start = text.len() - text.trim_start().len();
+    let numeric = bytes.get(start..start + 2).is_some_and(|op| {
+        NUMERIC
+            .iter()
+            .any(|known| known.as_bytes().eq_ignore_ascii_case(op))
+    });
     let mut i = 0;
     while let Some(&b) = bytes.get(i) {
+        if numeric && i >= start + 2 && starts_stuck(bytes, i) {
+            return i;
+        }
         i += 1;
         if b == b';' {
             return i;
@@ -287,6 +315,8 @@ struct Reader {
     pen: u8,
     down: bool,
     pos: (i32, i32),
+    /// The pen position before rounding, which relative moves add up from.
+    exact: (f64, f64),
     cur: Option<Path>,
     relative: bool,
     /// The window of the user units (`SC`) and the two plotter points it is laid on (`IP`).
@@ -370,6 +400,7 @@ pub fn parse_with(text: &str, segments_per_circle: u32, limits: &ParseLimits) ->
         pen: 1,
         down: false,
         pos: (0, 0),
+        exact: (0.0, 0.0),
         cur: None,
         relative: false,
         sc: None,
@@ -444,6 +475,7 @@ fn run_command(r: &mut Reader, command: &str, line: usize, default_chord: f64) {
     let numeric = NUMERIC.contains(&op.as_str());
     // a command with a problem of its own is not told again for its odd coordinate
     let mut flagged = false;
+    let mut bad_field = false;
     if numeric {
         if too_many {
             flagged = true;
@@ -456,22 +488,23 @@ fn run_command(r: &mut Reader, command: &str, line: usize, default_chord: f64) {
                 ),
             );
         }
-        for bad in all.iter().filter_map(|f| f.as_ref().err()) {
-            flagged = true;
-            // once the diagnostics are full nothing more is built or kept
-            if r.plot.diagnostics.len() > r.limits.max_diagnostics {
-                break;
-            }
+        let first_bad = all
+            .iter()
+            .enumerate()
+            .find_map(|(at, f)| f.err().map(|text| (at, text)));
+        if let Some((at, bad)) = first_bad {
+            (flagged, bad_field) = (true, true);
             r.note(
                 line,
-                Severity::Warning,
+                Severity::Error,
                 eh3d_parser_common::codes::HPGL_NUMBER_INVALID,
                 format!(
-                    "'{}' in {} is not a number and was left out",
+                    "'{}' in {} is not a number: the rest of the command was left out",
                     short(bad),
                     short(command)
                 ),
             );
+            all.truncate(at);
         }
     }
     let f: Vec<f64> = all
@@ -487,7 +520,7 @@ fn run_command(r: &mut Reader, command: &str, line: usize, default_chord: f64) {
         );
     }
     // the scaling of the command, told once for the drawing that follows
-    if numeric && matches!(op.as_str(), "SC" | "IP") && f.len() == all.len() {
+    if numeric && matches!(op.as_str(), "SC" | "IP") && !bad_field && f.len() == all.len() {
         let usable = if op == "SC" {
             (r.scaled, r.told_scaling) = (f.len() >= 4, false);
             f.is_empty()
@@ -550,7 +583,17 @@ fn run_command(r: &mut Reader, command: &str, line: usize, default_chord: f64) {
         }
         "SP" => {
             r.finish();
-            r.pen = f.first().copied().unwrap_or(0.0).round().clamp(0.0, 255.0) as u8;
+            let asked = f.first().copied().unwrap_or(0.0).round();
+            let pen = asked.clamp(0.0, 255.0);
+            if pen != asked {
+                r.note(
+                    line,
+                    Severity::Warning,
+                    eh3d_parser_common::codes::HPGL_NUMBER_INVALID,
+                    format!("SP{asked} is not a pen from 0 to 255: pen {pen} is used"),
+                );
+            }
+            r.pen = pen as u8;
         }
         "SC" => r.sc = (f.len() >= 4).then(|| [f[0], f[1], f[2], f[3]]),
         "IP" => r.ip = (f.len() >= 4).then(|| [f[0], f[1], f[2], f[3]]),
@@ -559,7 +602,8 @@ fn run_command(r: &mut Reader, command: &str, line: usize, default_chord: f64) {
             r.finish();
             let radius = f.first().copied().unwrap_or(0.0) * map.map_or(1.0, |m| m.0.abs());
             let chord = f.get(1).copied().unwrap_or(default_chord);
-            if radius > 0.0 {
+            // a negative radius draws the same circle, starting on its other side
+            if radius != 0.0 {
                 let c = (f64::from(r.pos.0), f64::from(r.pos.1));
                 let start = (c.0 + radius, c.1);
                 let mut points = vec![round(start)];
@@ -593,6 +637,7 @@ fn run_command(r: &mut Reader, command: &str, line: usize, default_chord: f64) {
                     r.draw_to(to);
                 }
                 r.pos = to;
+                r.exact = (f64::from(to.0), f64::from(to.1));
             }
             if !r.down {
                 r.finish();
@@ -605,6 +650,10 @@ fn run_command(r: &mut Reader, command: &str, line: usize, default_chord: f64) {
                 _ => r.down,
             };
             if new_down != r.down {
+                // a pen put down and lifted in one place leaves a dot
+                if !new_down && r.cur.as_ref().is_some_and(|p| p.points.len() == 1) {
+                    r.draw_to(r.pos);
+                }
                 r.finish();
             }
             r.down = new_down;
@@ -615,12 +664,19 @@ fn run_command(r: &mut Reader, command: &str, line: usize, default_chord: f64) {
             }
             for pair in f.chunks_exact(2) {
                 let (x, y) = (pair[0], pair[1]);
-                let (px, py) = (f64::from(r.pos.0), f64::from(r.pos.1));
-                let to = match (r.relative, map) {
-                    (true, Some(m)) => round((px + x * m.0, py + y * m.1)),
-                    (true, None) => round((px + x, py + y)),
-                    (false, Some(m)) => round((x * m.0 + m.2, y * m.1 + m.3)),
-                    (false, None) => round((x, y)),
+                let (px, py) = r.exact;
+                let exact = match (r.relative, map) {
+                    (true, Some(m)) => (px + x * m.0, py + y * m.1),
+                    (true, None) => (px + x, py + y),
+                    (false, Some(m)) => (x * m.0 + m.2, y * m.1 + m.3),
+                    (false, None) => (x, y),
+                };
+                let to = round(exact);
+                let (low, high) = (f64::from(i32::MIN), f64::from(i32::MAX));
+                r.exact = if r.relative {
+                    (exact.0.clamp(low, high), exact.1.clamp(low, high))
+                } else {
+                    (f64::from(to.0), f64::from(to.1))
                 };
                 if r.down {
                     r.draw_to(to);

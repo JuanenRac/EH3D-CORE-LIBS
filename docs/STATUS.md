@@ -2,7 +2,7 @@
 
 ## Current state
 
-EH3D-CORE-LIBS works on a computer: the four readers, the two writers, the raster and shape geometry and the pure CAM are covered by tests that include damaged and hostile input, a corpus of synthetic files with summaries kept next to each file, a second corpus of boards written in the dialects of the common design tools, differential tests against the other readers of the suite, and oracles that do not use the code under test. They have not been tried on a collection of real production files, the files of the writers have not been opened by a viewer or a machine, and the libraries have had no independent review.
+EH3D-CORE-LIBS works on a computer: the readers (Gerber, Excellon, G-code, HP-GL and the STEP and VRML models), the two writers, the raster and shape geometry and the pure CAM are covered by tests that include damaged and hostile input, a corpus of synthetic files with summaries kept next to each file, a second corpus of boards written in the dialects of the common design tools, differential tests against the other readers of the suite, and oracles that do not use the code under test. They have not been tried on a collection of real production files, the files of the writers have not been opened by a viewer or a machine, and the libraries have had no independent review.
 
 ## Capabilities
 

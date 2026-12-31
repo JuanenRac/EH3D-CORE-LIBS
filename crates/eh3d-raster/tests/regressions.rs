@@ -25,29 +25,27 @@ fn the_distances_along_a_very_long_row_are_exact() {
         let got = distance_mm(&row, W, 1, 1.0);
         let mut want = vec![W as f64 * 2.0; W];
         let mut last: Option<usize> = None;
-        for x in 0..W {
-            if row[x] {
+        for (x, (&copper, near)) in row.iter().zip(want.iter_mut()).enumerate() {
+            if copper {
                 last = Some(x);
             }
             if let Some(l) = last {
-                want[x] = (x - l) as f64;
+                *near = (x - l) as f64;
             }
         }
         last = None;
-        for x in (0..W).rev() {
-            if row[x] {
+        for (x, (&copper, near)) in row.iter().zip(want.iter_mut()).enumerate().rev() {
+            if copper {
                 last = Some(x);
             }
             if let Some(l) = last {
-                want[x] = want[x].min((l - x) as f64);
+                *near = near.min((l - x) as f64);
             }
         }
-        for x in 0..W {
+        for (x, (&distance, &near)) in got.iter().zip(&want).enumerate() {
             assert!(
-                (f64::from(got[x]) - want[x]).abs() < 0.01,
-                "cell {x}: {} instead of {}",
-                got[x],
-                want[x]
+                (f64::from(distance) - near).abs() < 0.01,
+                "cell {x}: {distance} instead of {near}"
             );
         }
     }

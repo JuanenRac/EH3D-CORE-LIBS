@@ -367,7 +367,8 @@ impl ObjectAttribute {
             ".C" if !v.is_empty() => ObjectAttribute::Component(first()),
             ".CRot" => v
                 .first()
-                .and_then(|t| t.parse().ok())
+                .and_then(|t| t.parse::<f64>().ok())
+                .filter(|v| v.is_finite())
                 .map_or_else(other, ObjectAttribute::Rotation),
             ".CMfr" => ObjectAttribute::Manufacturer(first()),
             ".CMPN" => ObjectAttribute::PartNumber(first()),
@@ -381,7 +382,8 @@ impl ObjectAttribute {
             ".CFtp" => ObjectAttribute::Footprint(first()),
             ".CHgt" => v
                 .first()
-                .and_then(|t| t.parse().ok())
+                .and_then(|t| t.parse::<f64>().ok())
+                .filter(|v| v.is_finite())
                 .map_or_else(other, ObjectAttribute::Height),
             _ => other(),
         }

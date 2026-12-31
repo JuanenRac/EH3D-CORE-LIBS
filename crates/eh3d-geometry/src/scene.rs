@@ -6,6 +6,7 @@
 //! The shapes of a layer, in millimetres, with y up as in the file.
 
 use eh3d_parser_excellon::ExcellonFile;
+use eh3d_parser_gerber::arc::arc_geometry;
 use eh3d_parser_gerber::{Aperture, GerberFile, Operation, Point, Polarity, QuadrantMode, Units};
 
 /// The fewest segments an arc is cut in when it is drawn.
@@ -293,22 +294,18 @@ pub fn arc_points_with(
     quadrant: QuadrantMode,
     tolerance_mm: f64,
 ) -> Vec<(f64, f64)> {
-    let candidates: Vec<(f64, f64)> = match quadrant {
-        QuadrantMode::Multi => vec![(from.0 + offset.0, from.1 + offset.1)],
-        // in single quadrant mode the offsets have no sign: the centre is the one of the four that fits
-        QuadrantMode::Single => [(1.0, 1.0), (1.0, -1.0), (-1.0, 1.0), (-1.0, -1.0)]
-            .iter()
-            .map(|(sx, sy)| (from.0 + sx * offset.0.abs(), from.1 + sy * offset.1.abs()))
-            .collect(),
+    let best = match quadrant {
+        QuadrantMode::Multi => (from.0 + offset.0, from.1 + offset.1),
+        // in single quadrant mode the offsets have no sign and the arc is a quarter turn at most, the same
+        // centre the reader of the file works out; a start that is the end is a point
+        QuadrantMode::Single => {
+            let point = |p: (f64, f64)| Point { x: p.0, y: p.1 };
+            match arc_geometry(point(from), point(to), offset, clockwise, quadrant) {
+                Some(arc) if from != to => (arc.center.x, arc.center.y),
+                _ => return vec![from, to],
+            }
+        }
     };
-    let best = candidates
-        .into_iter()
-        .min_by(|a, b| {
-            mismatch(*a, from, to)
-                .partial_cmp(&mismatch(*b, from, to))
-                .unwrap_or(std::cmp::Ordering::Equal)
-        })
-        .unwrap_or(from);
     let r = ((from.0 - best.0).powi(2) + (from.1 - best.1).powi(2)).sqrt();
     if r < 1e-9 {
         return vec![from, to];
@@ -341,11 +338,6 @@ fn arc_steps(r: f64, sweep: f64, tolerance: f64) -> usize {
         return ARC_STEPS_MAX;
     }
     ((sweep / step).ceil() as usize).clamp(ARC_STEPS, ARC_STEPS_MAX)
-}
-
-fn mismatch(c: (f64, f64), from: (f64, f64), to: (f64, f64)) -> f64 {
-    let d = |p: (f64, f64)| ((p.0 - c.0).powi(2) + (p.1 - c.1).powi(2)).sqrt();
-    (d(from) - d(to)).abs()
 }
 
 /// The shapes of a Gerber layer. Dark drawing only: clear polarity, step and repeat and the macro primitives that clear or have a shape of their own (moire, thermal) are noted, not drawn. Macro apertures made of circles, lines, outlines and polygons (the rounded pads of KiCad, for one) are drawn.
