@@ -366,3 +366,27 @@ fn damaged_copies_are_read_or_refused_and_never_panic() {
         let _ = read_model(&text, &Limits::default());
     }
 }
+
+#[test]
+fn every_occurrence_of_a_part_placed_many_times_is_drawn() {
+    let mut parts = vec![
+        tetra(1000, "body"),
+        product(1300, "Body", "#1100"),
+        tetra(2000, "pin"),
+        product(2300, "Pin", "#2100"),
+        product(3300, "Component", ""),
+        occurrence(4000, "B", 3300, 1300, [0, 0, 0], [1, 0, 0]),
+    ];
+    for i in 0..65 {
+        parts.push(occurrence(
+            10_000 + i as usize * 20,
+            &format!("P{i}"),
+            3300,
+            2300,
+            [20 * (i + 1), 0, 0],
+            [1, 0, 0],
+        ));
+    }
+    let model = read_step(&file(&parts), &Limits::default()).unwrap();
+    assert_eq!(model.triangle_count(), 4 + 65 * 4);
+}
