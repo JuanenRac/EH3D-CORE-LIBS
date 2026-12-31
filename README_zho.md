@@ -24,7 +24,7 @@ GPL-3.0-or-later - see LICENSE
 
 ---
 
-**诚实性核对 - 今天真正能运行的内容：** 三个没有依赖的 Rust 库，读取 Gerber（RS-274X）图层、Excellon 钻孔文件和 G 代码（针对 GRBL、Marlin 和 PlanetCNC 方言的模态解释器）。785 个测试在计算机上运行，包括损坏和恶意输入。另有两个库以确定的方式写出 Gerber X2 和 Excellon 文件，不含日期和版本，相同内容总是得到相同字节；它们通过写出再用读取器读回来测试，目前还没有任何查看器或机器打开过它们的文件。读取器不会 panic，并把无法理解的内容作为带行号的诊断报告出来。它们不绘图，不计算刀路，也没有在一批真实生产文件上试过；套件中有九个程序使用它们（EH3D-AUTOLEVEL, EH3D-CAM-DEBUGGER, EH3D-GERBERVIEWER, EH3D-ISOCAM, EH3D-PHOENIX-CNC, EH3D-PHOENIX-LASER, EH3D-ROUTEPRO, EH3D-SERVER, EH3D-STENCILCAM），这里的内容也从未在机器上运行过。
+**诚实性核对 - 今天真正能运行的内容：** 三个没有依赖的 Rust 库，读取 Gerber（RS-274X）图层、Excellon 钻孔文件和 G 代码（针对 GRBL、Marlin 和 PlanetCNC 方言的模态解释器）。785 个测试在计算机上运行，包括损坏和恶意输入。另有两个库以确定的方式写出 Gerber X2 和 Excellon 文件，不含日期和版本，相同内容总是得到相同字节；它们通过写出再用读取器读回来测试，目前还没有任何查看器或机器打开过它们的文件。读取器不会 panic，并把无法理解的内容作为带行号的诊断报告出来。它们不绘图，不计算刀路，也没有在一批真实生产文件上试过；套件中有十一个程序使用它们（EH3D-AUTOLEVEL, EH3D-CAM-DEBUGGER, EH3D-GERBERVIEWER, EH3D-ISOCAM, EH3D-PHOENIX-CAD, EH3D-PHOENIX-CNC, EH3D-PHOENIX-LASER, EH3D-PHOENIX-PCB, EH3D-ROUTEPRO, EH3D-SERVER, EH3D-STENCILCAM），这里的内容也从未在机器上运行过。
 
 ---
 
@@ -56,7 +56,7 @@ GPL-3.0-or-later - see LICENSE
 | 测试 | 🟡 | 785 个测试通过（`cargo test`）：Gerber 132 个，Excellon 83 个，G 代码 149 个，共用 crate 60 个，栅格几何 30 个，形状与 2D 几何 102 个，纯 CAM 115 个，Gerber 写入器 21 个，Excellon 写入器 26 个，3D 模型读取器 35 个，HP-GL 读取器 23 个，后处理器 9 个，包含损坏和恶意输入以及合成文件语料库。 |
 | 安全 | 🟡 | 为他人发来的文件而设计：不会 panic，不猜测任何值，问题以带行号的诊断返回；没有独立审查，这里也不判断某段 G 代码能否安全运行。 |
 | 几何与 HP-GL | 🟡 | 2D 几何（带孔区域的布尔运算、偏置、粗线、简化、圆弧恢复）已构建，并用固定种子的随机形状测试；HP-GL 和 Bungard 读取器已构建，并在相同绘图上与 EH3D-COMMON 的读取器比较。 |
-| 被其他程序使用 | 🟡 | 套件中有九个程序依赖这些读取器（EH3D-AUTOLEVEL, EH3D-CAM-DEBUGGER, EH3D-GERBERVIEWER, EH3D-ISOCAM, EH3D-PHOENIX-CNC, EH3D-PHOENIX-LASER, EH3D-ROUTEPRO, EH3D-SERVER, EH3D-STENCILCAM）。 |
+| 被其他程序使用 | 🟡 | 套件中有十一个程序依赖这些读取器（EH3D-AUTOLEVEL, EH3D-CAM-DEBUGGER, EH3D-GERBERVIEWER, EH3D-ISOCAM, EH3D-PHOENIX-CAD, EH3D-PHOENIX-CNC, EH3D-PHOENIX-LASER, EH3D-PHOENIX-PCB, EH3D-ROUTEPRO, EH3D-SERVER, EH3D-STENCILCAM）。 |
 | 真实硬件 | 🟡 | 不适用：文件读取库，不与机器通信。 |
 | 文档 | 🟡 | 八种语言的 README 和 `docs/READERS.md`，说明每个读取器承诺什么、不做什么；`docs/UNIFICATION.md` 是结束套件中两套读取器的计划，但未实施：两套都保留，并用两个差异测试保持一致。 |
 
@@ -96,7 +96,7 @@ EH3D-CORE-LIBS 把文件转换成套件各程序（隔离、钻孔、轮廓、�
 
 ## ✨ 功能
 
-* **零依赖：** 三个 crate 只使用 Rust 标准库。
+* **零依赖：** 所有 crate 只使用 Rust 标准库。
 * **从不 panic：** 测试会给每个读取器输入空文件、二进制乱码、巨大的数字、未结束的注释、数千字符的行，以及有效文件的每一个前缀。
 * **不猜测：** 放不进其声明格式的值会作为诊断被拒绝，而不是被舍入成看起来正确的样子。
 * **每条命令都知道自己的行号：** Gerber 操作、Excellon 钻孔和 G 代码块都带有它们在文件中的行号。
@@ -175,7 +175,7 @@ python -I tools/ci_validate.py
 
 ## 🏗️ 构建与发布
 
-版本号位于 `Cargo.toml`（工作区）、`eh3d.project.json`，并通过工作区体现在三个 crate 中；每个版本在 [CHANGELOG.md](CHANGELOG.md) 中都有条目。版本发布在 GitHub 上；这些 crate 从本仓库使用，不在 crates.io 上。
+版本号位于 `Cargo.toml`（工作区）、`eh3d.project.json`，并通过工作区体现在各个 crate 中；每个版本在 [CHANGELOG.md](CHANGELOG.md) 中都有条目。版本发布在 GitHub 上；这些 crate 从本仓库使用，不在 crates.io 上。
 
 ## 📂 仓库结构
 
@@ -224,7 +224,7 @@ EH3D-CORE-LIBS/
 * 读取器只用测试文件试过，没有用一批真实生产文件试过。
 * 固定循环（`G81`..`G89`）以及没有刀具表的 `G41`/`G42` 是错误；刀具长度补偿和探测循环会被读取，但不跟踪它们对位置的影响；`G92`、`G28`/`G30`、`G53` 和 `G54`..`G59` 只由 `interpret_coordinates` 跟踪（其他读取器对 `G55`..`G59`、`G92.1` 和 `G92.2` 给出 `origin-changed` 警告）；圆弧仅限 XY 平面。
 * 只有 `interpret_compensated` 执行刀具补偿（G41、G42），仅限 XY 平面，并且只检查相邻运动之间的干涉；G81、G82、G83 以外的固定循环不执行。
-* 套件中有九个程序使用这些读取器，读取器也未经独立审查。
+* 套件中有十一个程序使用这些读取器，读取器也未经独立审查。
 
 **下一步**
 

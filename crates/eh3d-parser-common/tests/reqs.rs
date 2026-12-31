@@ -331,3 +331,33 @@ fn the_scope_says_what_the_program_never_decides() {
     assert!(text.contains("emergency stop"));
     assert!(text.contains("limits"));
 }
+
+#[test]
+fn the_readmes_count_no_crates_and_name_the_programs_that_use_them() {
+    for name in READMES {
+        let text = read(name);
+        for program in ["EH3D-PHOENIX-CAD", "EH3D-PHOENIX-PCB"] {
+            assert!(text.contains(program), "{name} does not name {program}");
+        }
+    }
+    let english = read("README.md");
+    assert!(!english.contains("three crates"));
+    assert!(english.contains("all the crates use only the Rust standard library"));
+}
+
+#[test]
+fn every_dependency_of_a_crate_is_a_crate_of_this_repository() {
+    let crates = std::fs::read_dir(root().join("crates")).unwrap();
+    for entry in crates {
+        let manifest = entry.unwrap().path().join("Cargo.toml");
+        let text = std::fs::read_to_string(&manifest).unwrap();
+        let mut inside = false;
+        for line in text.lines().map(str::trim) {
+            if line.starts_with('[') {
+                inside = line == "[dependencies]";
+            } else if inside && !line.is_empty() && !line.starts_with('#') {
+                assert!(line.contains("path ="), "{}: {line}", manifest.display());
+            }
+        }
+    }
+}

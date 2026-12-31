@@ -24,7 +24,7 @@ GPL-3.0-or-later - see LICENSE
 
 ---
 
-**Comprobación de honestidad - lo que se ejecuta hoy:** tres bibliotecas de Rust sin dependencias que leen capas Gerber (RS-274X), archivos de taladrado Excellon y G-code (un intérprete modal de los dialectos GRBL, Marlin y PlanetCNC). 785 pruebas se ejecutan en un ordenador, con entradas dañadas y hostiles incluidas. Otras dos bibliotecas escriben archivos Gerber X2 y Excellon sin fechas ni versiones, de modo que el mismo contenido da siempre los mismos bytes; se prueban escribiendo y leyendo de vuelta con los lectores, y ningún visor ni máquina ha abierto todavía sus archivos. Los lectores nunca entran en pánico e informan de lo que no pudieron entender como diagnósticos con número de línea. No dibujan nada, no calculan ninguna trayectoria y no se han probado con una colección de archivos de producción reales; nueve programas de la suite los usan (EH3D-AUTOLEVEL, EH3D-CAM-DEBUGGER, EH3D-GERBERVIEWER, EH3D-ISOCAM, EH3D-PHOENIX-CNC, EH3D-PHOENIX-LASER, EH3D-ROUTEPRO, EH3D-SERVER, EH3D-STENCILCAM) y nada de aquí se ha ejecutado en una máquina.
+**Comprobación de honestidad - lo que se ejecuta hoy:** tres bibliotecas de Rust sin dependencias que leen capas Gerber (RS-274X), archivos de taladrado Excellon y G-code (un intérprete modal de los dialectos GRBL, Marlin y PlanetCNC). 785 pruebas se ejecutan en un ordenador, con entradas dañadas y hostiles incluidas. Otras dos bibliotecas escriben archivos Gerber X2 y Excellon sin fechas ni versiones, de modo que el mismo contenido da siempre los mismos bytes; se prueban escribiendo y leyendo de vuelta con los lectores, y ningún visor ni máquina ha abierto todavía sus archivos. Los lectores nunca entran en pánico e informan de lo que no pudieron entender como diagnósticos con número de línea. No dibujan nada, no calculan ninguna trayectoria y no se han probado con una colección de archivos de producción reales; once programas de la suite los usan (EH3D-AUTOLEVEL, EH3D-CAM-DEBUGGER, EH3D-GERBERVIEWER, EH3D-ISOCAM, EH3D-PHOENIX-CAD, EH3D-PHOENIX-CNC, EH3D-PHOENIX-LASER, EH3D-PHOENIX-PCB, EH3D-ROUTEPRO, EH3D-SERVER, EH3D-STENCILCAM) y nada de aquí se ha ejecutado en una máquina.
 
 ---
 
@@ -56,7 +56,7 @@ Cada línea es una parte de este repositorio y la luz dice hasta dónde llega ho
 | Pruebas | 🟡 | Pasan 785 pruebas (`cargo test`): 132 de Gerber, 83 de Excellon, 149 de G-code y 60 del crate compartido, 30 de la geometría de trama, 102 de las formas y la geometría 2D, 115 del CAM puro, 21 del escritor de Gerber y 26 del escritor de Excellon, 35 de los lectores de modelos 3D, 23 del lector de HP-GL, 9 en los postprocesadores, con entradas dañadas y hostiles y un corpus de archivos sintéticos. |
 | Seguridad | 🟡 | Hecho para archivos que envían otras personas: nada entra en pánico, ningún valor se adivina y los problemas vuelven como diagnósticos con número de línea; sin revisión independiente, y nada aquí juzga si un G-code es seguro de ejecutar. |
 | Geometría y HP-GL | 🟡 | La geometría 2D (booleanas de regiones con huecos, offsets, líneas gruesas, simplificación, recuperación de arcos) está construida y probada con formas aleatorias de semilla fija; el lector de HP-GL y de Bungard está construido y comparado con el lector de EH3D-COMMON sobre los mismos planos. |
-| Uso por otros programas | 🟡 | Nueve programas de la suite dependen de los lectores (EH3D-AUTOLEVEL, EH3D-CAM-DEBUGGER, EH3D-GERBERVIEWER, EH3D-ISOCAM, EH3D-PHOENIX-CNC, EH3D-PHOENIX-LASER, EH3D-ROUTEPRO, EH3D-SERVER, EH3D-STENCILCAM). |
+| Uso por otros programas | 🟡 | Once programas de la suite dependen de los lectores (EH3D-AUTOLEVEL, EH3D-CAM-DEBUGGER, EH3D-GERBERVIEWER, EH3D-ISOCAM, EH3D-PHOENIX-CAD, EH3D-PHOENIX-CNC, EH3D-PHOENIX-LASER, EH3D-PHOENIX-PCB, EH3D-ROUTEPRO, EH3D-SERVER, EH3D-STENCILCAM). |
 | Hardware real | 🟡 | No aplica: lectores de archivos, nada aquí habla con una máquina. |
 | Documentación | 🟡 | README en ocho idiomas y `docs/READERS.md`, que dice qué promete cada lector y qué no hace; `docs/UNIFICATION.md` es el plan para acabar con los dos pares de lectores de la suite, que no se llevó a cabo: los dos pares se quedan y dos pruebas diferenciales los mantienen de acuerdo. |
 
@@ -96,7 +96,7 @@ Cómo encajan las partes de este repositorio: quién lo usa, qué contiene y de 
 
 ## ✨ Funciones
 
-* **Cero dependencias:** los tres crates usan solo la biblioteca estándar de Rust.
+* **Cero dependencias:** todos los crates usan solo la biblioteca estándar de Rust.
 * **Nunca entra en pánico:** las pruebas dan a cada lector archivos vacíos, basura binaria, números enormes, comentarios sin cerrar, líneas de miles de caracteres y todos los prefijos de un archivo válido.
 * **Sin adivinar:** un valor que no cabe en su formato declarado se rechaza como diagnóstico, no se redondea hasta algo que parece correcto.
 * **Cada comando conoce su línea:** las operaciones de Gerber, los taladros de Excellon y los bloques de G-code llevan la línea del archivo de la que vienen.
@@ -175,7 +175,7 @@ La suite tiene 785 pruebas (`cargo test`, ejecutadas en Windows y Linux en el CI
 
 ## 🏗️ Compilación y publicación
 
-La versión vive en `Cargo.toml` (el workspace), en `eh3d.project.json` y, a través del workspace, en cada uno de los tres crates; cada versión tiene su entrada en [CHANGELOG.md](CHANGELOG.md). Las versiones se publican en GitHub; los crates se usan desde este repositorio y no están en crates.io.
+La versión vive en `Cargo.toml` (el workspace), en `eh3d.project.json` y, a través del workspace, en cada uno de los crates; cada versión tiene su entrada en [CHANGELOG.md](CHANGELOG.md). Las versiones se publican en GitHub; los crates se usan desde este repositorio y no están en crates.io.
 
 ## 📂 Estructura del repositorio
 
@@ -224,7 +224,7 @@ EH3D-CORE-LIBS/
 * Los lectores solo se han probado con archivos de prueba, no con una colección de archivos de producción reales.
 * Los ciclos fijos (`G81`..`G89`), y `G41`/`G42` sin tabla de herramientas, son errores; las compensaciones de longitud y los ciclos de palpado se leen pero no se sigue su efecto en la posición; `G92`, `G28`/`G30`, `G53` y `G54`..`G59` solo los sigue `interpret_coordinates` (los demás lectores avisan con `origin-changed` de `G55`..`G59`, `G92.1` y `G92.2`); arcos solo en el plano XY.
 * La compensación de herramienta (G41, G42) solo la sigue `interpret_compensated`, en el plano XY, y solo se comprueban entre sí los movimientos vecinos; los ciclos fijos que no sean G81, G82 y G83 no se siguen.
-* Nueve programas de la suite usan los lectores, y los lectores no han tenido revisión independiente.
+* Once programas de la suite usan los lectores, y los lectores no han tenido revisión independiente.
 
 **Siguiente**
 

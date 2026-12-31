@@ -24,7 +24,7 @@ GPL-3.0-or-later - see LICENSE
 
 ---
 
-**Honesty check - what actually runs today:** three Rust libraries with no dependencies that read Gerber (RS-274X) layers, Excellon drill files and G-code (a modal interpreter for the GRBL, Marlin and PlanetCNC dialects). 785 tests run on a computer, including damaged and hostile input. Two more libraries write Gerber X2 and Excellon files without dates or versions, so the same content always gives the same bytes; they are tested by writing and reading back with the readers, and no viewer or machine has opened their files yet. The readers never panic and report what they could not understand as diagnostics with line numbers. They draw nothing, compute no toolpath and have not been tried on a collection of real production files; nine programs of the suite use them (EH3D-AUTOLEVEL, EH3D-CAM-DEBUGGER, EH3D-GERBERVIEWER, EH3D-ISOCAM, EH3D-PHOENIX-CNC, EH3D-PHOENIX-LASER, EH3D-ROUTEPRO, EH3D-SERVER, EH3D-STENCILCAM) and nothing here has run on a machine.
+**Honesty check - what actually runs today:** three Rust libraries with no dependencies that read Gerber (RS-274X) layers, Excellon drill files and G-code (a modal interpreter for the GRBL, Marlin and PlanetCNC dialects). 785 tests run on a computer, including damaged and hostile input. Two more libraries write Gerber X2 and Excellon files without dates or versions, so the same content always gives the same bytes; they are tested by writing and reading back with the readers, and no viewer or machine has opened their files yet. The readers never panic and report what they could not understand as diagnostics with line numbers. They draw nothing, compute no toolpath and have not been tried on a collection of real production files; eleven programs of the suite use them (EH3D-AUTOLEVEL, EH3D-CAM-DEBUGGER, EH3D-GERBERVIEWER, EH3D-ISOCAM, EH3D-PHOENIX-CAD, EH3D-PHOENIX-CNC, EH3D-PHOENIX-LASER, EH3D-PHOENIX-PCB, EH3D-ROUTEPRO, EH3D-SERVER, EH3D-STENCILCAM) and nothing here has run on a machine.
 
 ---
 
@@ -56,7 +56,7 @@ Each line is one part of this repository and the light says how far it is today.
 | Tests | 🟡 | 785 tests pass (`cargo test`): 132 on Gerber, 83 on Excellon, 149 on G-code and 60 on the shared crate, 30 on the raster geometry, 102 on the shapes and the 2D geometry, 115 on the pure CAM, 21 on the Gerber writer and 26 on the Excellon writer, 35 on the 3D model readers, 23 on the HP-GL reader, 9 on the post-processors, with damaged and hostile input and a corpus of synthetic files. |
 | Security | 🟡 | Built for files that other people send: nothing panics, no value is guessed and problems come back as diagnostics with line numbers; no independent review, and nothing here judges whether a G-code is safe to run. |
 | Geometry and HP-GL | 🟡 | The 2D geometry (booleans of regions with holes, offsets, thick lines, simplification, arc recovery) is built and tested with seeded random shapes; the HP-GL and Bungard reader is built and compared with the reader of EH3D-COMMON on the same plots. |
-| Use by other programs | 🟡 | Nine programs of the suite depend on the readers (EH3D-AUTOLEVEL, EH3D-CAM-DEBUGGER, EH3D-GERBERVIEWER, EH3D-ISOCAM, EH3D-PHOENIX-CNC, EH3D-PHOENIX-LASER, EH3D-ROUTEPRO, EH3D-SERVER, EH3D-STENCILCAM). |
+| Use by other programs | 🟡 | Eleven programs of the suite depend on the readers (EH3D-AUTOLEVEL, EH3D-CAM-DEBUGGER, EH3D-GERBERVIEWER, EH3D-ISOCAM, EH3D-PHOENIX-CAD, EH3D-PHOENIX-CNC, EH3D-PHOENIX-LASER, EH3D-PHOENIX-PCB, EH3D-ROUTEPRO, EH3D-SERVER, EH3D-STENCILCAM). |
 | Real hardware | 🟡 | Not applicable: file readers, nothing here talks to a machine. |
 | Documentation | 🟡 | README in eight languages and `docs/READERS.md`, which says what each reader promises and what it does not do; `docs/UNIFICATION.md` is the plan to end the two pairs of readers of the suite, which was not carried out: both pairs stay and two differential tests keep them in agreement. |
 
@@ -96,7 +96,7 @@ How the parts of this repository fit together: who uses it, what it holds and wh
 
 ## ✨ Features
 
-* **Zero dependencies:** the three crates use only the Rust standard library.
+* **Zero dependencies:** all the crates use only the Rust standard library.
 * **Never panics:** the tests feed every reader empty files, binary garbage, huge numbers, unterminated comments, lines of thousands of characters and every prefix of a valid file.
 * **No guessing:** a value that does not fit its declared format is refused as a diagnostic, not rounded into something that looks right.
 * **Every command knows its line:** the Gerber operations, the Excellon hits and the G-code blocks carry the line of the file they came from.
@@ -175,7 +175,7 @@ The suite has 785 tests (`cargo test`, run on Windows and Linux in the CI): 132 
 
 ## 🏗️ Build & Release
 
-The version lives in `Cargo.toml` (the workspace), in `eh3d.project.json` and, through the workspace, in each of the three crates; each version has its entry in [CHANGELOG.md](CHANGELOG.md). Releases are published on GitHub; the crates are used from this repository and are not on crates.io.
+The version lives in `Cargo.toml` (the workspace), in `eh3d.project.json` and, through the workspace, in each of the crates; each version has its entry in [CHANGELOG.md](CHANGELOG.md). Releases are published on GitHub; the crates are used from this repository and are not on crates.io.
 
 ## 📂 Repository Structure
 
@@ -224,7 +224,7 @@ EH3D-CORE-LIBS/
 * The readers have only been tried with test files, not with a collection of real production files.
 * Canned cycles (`G81`..`G89`), and `G41`/`G42` without a tool table, are errors; tool length offsets and probing cycles are read but their effect on the position is not tracked; `G92`, `G28`/`G30`, `G53` and `G54`..`G59` are followed only by `interpret_coordinates` (the other readers warn with `origin-changed` of `G55`..`G59`, `G92.1` and `G92.2`); arcs only in the XY plane.
 * Cutter compensation (G41, G42) is followed only by `interpret_compensated`, in the XY plane, and only neighbouring moves are checked against each other; the canned cycles other than G81, G82 and G83 are not followed.
-* Nine programs of the suite use the readers, and the readers have had no independent review.
+* Eleven programs of the suite use the readers, and the readers have had no independent review.
 
 **Next**
 
