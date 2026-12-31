@@ -49,8 +49,9 @@ fn a_single_quadrant_arc_keeps_its_radius_and_a_point_stays_a_point() {
 
 #[test]
 fn a_polygon_of_a_macro_turns_round_the_origin_with_its_centre() {
-    let file =
-        parse("%FSLAX24Y24*%\n%MOMM*%\n%AMP*5,1,6,2,0,1,90*%\n%ADD10P*%\nD10*\nX0Y0D03*\nM02*\n");
+    let file = parse(
+        "%FSLAX24Y24*%\n%MOMM*%\n%AMPOLY*5,1,6,2,0,1,90*%\n%ADD10POLY*%\nD10*\nX0Y0D03*\nM02*\n",
+    );
     let bounds = from_gerber(&file).bounds();
     let centre = bounds.center();
     assert!(

@@ -662,7 +662,7 @@ fn run_command(r: &mut Reader, command: &str, line: usize, default_chord: f64) {
                 "PR" => r.relative = true,
                 _ => {}
             }
-            for pair in f.chunks_exact(2) {
+            for pair in f.as_chunks::<2>().0 {
                 let (x, y) = (pair[0], pair[1]);
                 let (px, py) = r.exact;
                 let exact = match (r.relative, map) {

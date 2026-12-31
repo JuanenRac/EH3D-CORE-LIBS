@@ -184,7 +184,7 @@ fn prepare(region: &Region, anchor: Pt, grid: f64) -> Result<Vec<Vec<IPt>>, Bool
     let depths: Vec<usize> = rings
         .iter()
         .enumerate()
-        .map(|(i, ring)| {
+        .map(|(i, _)| {
             let probe = clear_probe(&rings, &boxes, i);
             rings
                 .iter()
@@ -199,7 +199,7 @@ fn prepare(region: &Region, anchor: Pt, grid: f64) -> Result<Vec<Vec<IPt>>, Bool
         .collect();
     for (ring, depth) in rings.iter_mut().zip(depths) {
         let ccw = ring_area2(ring) > 0;
-        if ccw != (depth % 2 == 0) {
+        if ccw != depth.is_multiple_of(2) {
             ring.reverse();
         }
     }
@@ -895,7 +895,7 @@ pub(crate) fn oriented(
                 break;
             }
         }
-        reverse[i] = (ring_area2(ring) > 0) != (depth % 2 == 0);
+        reverse[i] = (ring_area2(ring) > 0) != depth.is_multiple_of(2);
     }
     Ok(rings
         .into_iter()
