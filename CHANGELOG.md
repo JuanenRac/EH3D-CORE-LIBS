@@ -4,6 +4,11 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Fixed (scene and drill files)
+
+- **Step and repeat is drawn (`eh3d-geometry`):** the scene of a Gerber layer holds every copy, within the shape limit, instead of the first one and a note.
+- **`G05` lifts a tool left down (`eh3d-parser-excellon`):** a hole read after it is no longer lost when no `M16` or `M17` came before.
+
 ### Fixed (legacy layers and documents)
 
 - **A comment of a legacy layer no longer decides its units or format** (`eh3d-cam`): `G70`, `MOIN` or `%FS` written inside a `G04` comment are ignored.

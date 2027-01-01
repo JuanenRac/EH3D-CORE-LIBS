@@ -1087,8 +1087,10 @@ fn body_line(st: &mut State, upper: &str, line: usize) {
                         RouteMode::CounterClockwise
                     };
                 }
+                // back to drilling: the tool is up even when no `M16` or `M17` lifted it
                 Ok(5) => {
                     st.routing = false;
+                    st.route_down = false;
                     st.mode = RouteMode::Linear;
                     st.finish_route();
                 }

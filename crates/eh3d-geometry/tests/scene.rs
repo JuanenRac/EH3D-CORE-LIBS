@@ -492,6 +492,26 @@ fn a_region_made_of_huge_arcs_counts_its_points() {
 }
 
 #[test]
+fn every_copy_of_a_step_and_repeat_is_drawn() {
+    let text = "%FSLAX24Y24*%\n%MOMM*%\n%ADD10C,1.0*%\nD10*\n%SRX3Y2I10.0J5.0*%\nX0Y0D03*\n%SR*%\nX900000Y0D03*\nM02*\n";
+    let scene = from_gerber(&eh3d_parser_gerber::parse(text));
+    assert!(!scene.is_lossy(), "{:?}", scene.notes);
+    assert_eq!(scene.shapes.len(), 7);
+    assert!(scene.shapes.contains(&Shape::Disc {
+        x: 20.0,
+        y: 5.0,
+        r: 0.5
+    }));
+    // the limit also holds for the copies
+    let file = eh3d_parser_gerber::parse(
+        "%FSLAX24Y24*%\n%MOMM*%\n%ADD10C,1.0*%\nD10*\n%SRX1000Y1000I1.0J1.0*%\nX0Y0D03*\n%SR*%\nM02*\n",
+    );
+    let cut = from_gerber_limited(&file, &SceneOptions::default(), 100);
+    assert_eq!(cut.shapes.len(), 100);
+    assert!(cut.is_truncated());
+}
+
+#[test]
 fn a_normal_layer_is_not_cut_by_the_default_limit() {
     let file = eh3d_parser_gerber::parse(COPPER);
     let scene = from_gerber(&file);
