@@ -34,6 +34,7 @@ All notable changes to this project are documented here.
 - **A second `M15` keeps the route (`eh3d-parser-excellon`):** the route before it was dropped.
 - **A very short arc is written as a line (`eh3d-writer-gerber`),** not as ends that read as a whole circle.
 - **Checks:** the comparisons with the other readers fail in the CI instead of being skipped, and the job that lists the consumers has a time limit.
+- **The build of each consumer takes its other siblings at the tag or commit that the consumer names** for its own CI, not at their main branch, so it fails for what changes here.
 
 ## [0.2.6] - HP-GL over several lines, origin changes reported
 
