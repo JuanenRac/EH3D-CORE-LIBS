@@ -33,6 +33,15 @@ fn m17_lifts_the_tool_so_the_next_move_is_not_cut() {
 }
 
 #[test]
+fn g05_lifts_a_tool_that_was_left_down_so_no_later_hole_is_lost() {
+    let file = parse(&format!(
+        "{HEAD}T2\nG00X0.0Y0.0\nM15\nG01X10.0Y0.0\nG05\nG00X50.0Y50.0\nX60.0Y60.0\nM30\n"
+    ));
+    assert_eq!(file.routes.len(), 1);
+    assert_eq!(holes(&file), [(60.0, 60.0)]);
+}
+
+#[test]
 fn a_hole_after_a_route_with_no_g05_is_told_once_and_can_be_refused() {
     let text =
         format!("{HEAD}T2\nG00X0.0Y0.0\nM15\nG01X10.0Y0.0\nM16\nT1\nX1.0Y1.0\nX2.0Y1.0\nM30\n");

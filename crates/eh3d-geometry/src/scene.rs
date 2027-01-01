@@ -7,7 +7,9 @@
 
 use eh3d_parser_excellon::ExcellonFile;
 use eh3d_parser_gerber::arc::arc_geometry;
-use eh3d_parser_gerber::{Aperture, GerberFile, Operation, Point, Polarity, QuadrantMode, Units};
+use eh3d_parser_gerber::{
+    Aperture, GerberFile, Operation, Point, Polarity, QuadrantMode, StepRepeat, Units,
+};
 
 /// The fewest segments an arc is cut in when it is drawn.
 const ARC_STEPS: usize = 32;
@@ -340,7 +342,42 @@ fn arc_steps(r: f64, sweep: f64, tolerance: f64) -> usize {
     ((sweep / step).ceil() as usize).clamp(ARC_STEPS, ARC_STEPS_MAX)
 }
 
-/// The shapes of a Gerber layer. Dark drawing only: clear polarity, step and repeat and the macro primitives that clear or have a shape of their own (moire, thermal) are noted, not drawn. Macro apertures made of circles, lines, outlines and polygons (the rounded pads of KiCad, for one) are drawn.
+/// What a shape counts for against the shape limit: a region counts once for each of its points.
+fn weight(shape: &Shape) -> usize {
+    match shape {
+        Shape::Region { pts } => pts.len().max(1),
+        _ => 1,
+    }
+}
+
+/// Adds the copies of a step and repeat whose first one is `shapes[start..]`, up to `room` more shapes.
+fn repeat_shapes(scene: &mut Scene, start: usize, sr: &StepRepeat, k: f64, mut room: usize) {
+    let block = scene.shapes[start..].to_vec();
+    let cost = block
+        .iter()
+        .fold(0usize, |sum, s| sum.saturating_add(weight(s)));
+    if cost == 0 {
+        return;
+    }
+    for ix in 0..sr.x_repeats {
+        for iy in 0..sr.y_repeats {
+            if ix == 0 && iy == 0 {
+                continue;
+            }
+            if cost > room {
+                scene.note(SHAPE_LIMIT_NOTE);
+                return;
+            }
+            room -= cost;
+            let (dx, dy) = (f64::from(ix) * sr.x_step * k, f64::from(iy) * sr.y_step * k);
+            scene
+                .shapes
+                .extend(block.iter().map(|shape| moved(shape, dx, dy)));
+        }
+    }
+}
+
+/// The shapes of a Gerber layer, every copy of a step and repeat included. Dark drawing only: clear polarity and the macro primitives that clear or have a shape of their own (moire, thermal) are noted, not drawn. Macro apertures made of circles, lines, outlines and polygons (the rounded pads of KiCad, for one) are drawn.
 pub fn from_gerber(file: &GerberFile) -> Scene {
     from_gerber_with(file, &SceneOptions::default())
 }
@@ -363,6 +400,8 @@ pub fn from_gerber_limited(file: &GerberFile, options: &SceneOptions, max_shapes
     let mut drawn_at_origin: std::collections::BTreeMap<u32, crate::macros::MacroShapes> =
         Default::default();
     let mut region: Option<Vec<(f64, f64)>> = None;
+    // the step and repeat that is open, with the place of its first shape
+    let mut repeat: Option<(StepRepeat, usize)> = None;
     let p = |pt: &Point| (pt.x * k, pt.y * k);
     if file.image.negative {
         scene.note("a negative image is drawn as positive");
@@ -377,10 +416,7 @@ pub fn from_gerber_limited(file: &GerberFile, options: &SceneOptions, max_shapes
     for c in &file.commands {
         // the shapes drawn so far, a region counting once for each of its points, and the region being built
         for s in &scene.shapes[counted..] {
-            used = used.saturating_add(match s {
-                Shape::Region { pts } => pts.len().max(1),
-                _ => 1,
-            });
+            used = used.saturating_add(weight(s));
         }
         counted = scene.shapes.len();
         if used.saturating_add(region.as_ref().map_or(0, Vec::len)) >= limit {
@@ -393,7 +429,16 @@ pub fn from_gerber_limited(file: &GerberFile, options: &SceneOptions, max_shapes
                 aperture = file.apertures.get(n);
             }
             Operation::Polarity(Polarity::Clear) => scene.note("clear polarity is drawn as dark"),
-            Operation::StepRepeat(Some(_)) => scene.note("step and repeat is not drawn"),
+            // a repeat ends at its closing `SR` or where the next one opens: repeats do not nest
+            Operation::StepRepeat(next) => {
+                if let Some((sr, start)) = repeat.take() {
+                    let pending = scene.shapes[counted..]
+                        .iter()
+                        .fold(used, |sum, s| sum.saturating_add(weight(s)));
+                    repeat_shapes(&mut scene, start, &sr, k, limit.saturating_sub(pending));
+                }
+                repeat = next.map(|sr| (sr, scene.shapes.len()));
+            }
             Operation::RegionStart => region = Some(Vec::new()),
             Operation::RegionEnd => {
                 if let Some(pts) = region.take() {
@@ -549,10 +594,19 @@ pub fn from_gerber_limited(file: &GerberFile, options: &SceneOptions, max_shapes
                 scene.note("a scale of the apertures is not drawn")
             }
             Operation::Polarity(_)
-            | Operation::StepRepeat(None)
             | Operation::LoadMirror(_)
             | Operation::LoadRotation(_)
             | Operation::LoadScale(_) => {}
+        }
+    }
+    // a repeat that the file never closes is repeated all the same
+    if let Some((sr, start)) = repeat {
+        if !scene.is_truncated() {
+            let total = scene
+                .shapes
+                .iter()
+                .fold(0usize, |sum, s| sum.saturating_add(weight(s)));
+            repeat_shapes(&mut scene, start, &sr, k, limit.saturating_sub(total));
         }
     }
     // the last command may have gone over the limit (an arc or a macro adds many shapes at once)
