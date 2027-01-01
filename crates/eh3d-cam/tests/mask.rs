@@ -3,8 +3,47 @@
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
 // GPL-3.0-or-later - see LICENSE
 // =============================================================================
-use eh3d_cam::mask::{openings, write_gerber};
-use eh3d_geometry::scene::{Scene, Shape};
+use eh3d_cam::mask::{openings, openings_from_gerber, write_gerber};
+use eh3d_geometry::scene::{Scene, SceneOptions, Shape};
+
+// a track and then the rounded pad of KiCad: an outline, a disc at each corner and a line along each side
+const ROUND_RECT: &str = "%FSLAX24Y24*%\n%MOMM*%\n%AMRoundRect*\n4,1,4,$2,$3,$4,$5,$6,$7,$8,$9,$2,$3,0*\n1,1,$1+$1,$2,$3*\n1,1,$1+$1,$4,$5*\n1,1,$1+$1,$6,$7*\n1,1,$1+$1,$8,$9*\n20,1,$1+$1,$2,$3,$4,$5,0*\n20,1,$1+$1,$4,$5,$6,$7,0*\n20,1,$1+$1,$6,$7,$8,$9,0*\n20,1,$1+$1,$8,$9,$2,$3,0*%\n%ADD10C,0.2*%\n%ADD12RoundRect,0.25X0.5X0.25X-0.5X0.25X-0.5X-0.25X0.5X-0.25*%\nD10*\nG01*\nX0Y0D02*\nX200000Y0D01*\nD12*\nX100000Y50000D03*\nM02*\n";
+
+#[test]
+fn a_pad_drawn_by_a_macro_has_a_mask_opening() {
+    let file = eh3d_parser_gerber::parse(ROUND_RECT);
+    let open = openings_from_gerber(&file, &SceneOptions::default(), None, 0.05).unwrap();
+    assert!(
+        open.shapes
+            .iter()
+            .any(|s| matches!(s, Shape::Region { .. })),
+        "the middle of the pad is open: {:?}",
+        open.shapes
+    );
+    // the pad is 1.5 x 1.0 round (10, 5) and the margin 0.05; the track is not opened
+    let b = open.bounds();
+    assert!(
+        (b.min_x - 9.2).abs() < 1e-9 && (b.max_x - 10.8).abs() < 1e-9,
+        "{b:?}"
+    );
+    assert!(
+        (b.min_y - 4.45).abs() < 1e-9 && (b.max_y - 5.55).abs() < 1e-9,
+        "{b:?}"
+    );
+    assert_eq!(
+        open.notes,
+        vec!["1 tracks and regions of copper stay covered by the mask".to_string()]
+    );
+}
+
+#[test]
+fn a_copper_layer_with_no_flash_has_no_pad_to_open() {
+    let file = eh3d_parser_gerber::parse(
+        "%FSLAX24Y24*%\n%MOMM*%\n%ADD10C,0.2*%\nD10*\nG01*\nX0Y0D02*\nX200000Y0D01*\nM02*\n",
+    );
+    let why = openings_from_gerber(&file, &SceneOptions::default(), None, 0.05).unwrap_err();
+    assert!(why.contains("no pads"), "{why}");
+}
 
 fn copper() -> Scene {
     Scene {

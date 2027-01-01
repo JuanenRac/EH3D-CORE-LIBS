@@ -11,6 +11,7 @@ name = "eh3d-cam"
 version = "0.2.6"
 dependencies = [
  "eh3d-geometry",
+ "eh3d-parser-gerber",
  "eh3d-raster",
 ]
 

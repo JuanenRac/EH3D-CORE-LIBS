@@ -13,7 +13,8 @@
 //! region grows, and may close. As in the booleans, the rings of the input must not cross each other or themselves.
 //!
 //! The work is bounded: more than 4 times [`BooleanOptions::max_edges`] points of contour, or 16 times that number of
-//! pieces after cutting them, is refused with [`BooleanError::TooComplex`].
+//! pieces after cutting them, is refused with [`BooleanError::TooComplex`], and each pass over them takes at most
+//! [`BooleanOptions::max_ms`] milliseconds.
 //!
 //! # Corners
 //!
@@ -80,6 +81,10 @@ impl std::fmt::Display for OffsetError {
 
 impl std::error::Error for OffsetError {}
 
+fn too_many(edges: usize, limit: usize) -> OffsetError {
+    OffsetError::Boolean(BooleanError::TooComplex { edges, limit })
+}
+
 /// The angle of a side of the polygon that draws a circle of `radius` within `tolerance`.
 fn step_angle(radius: f64, tolerance: f64) -> f64 {
     if tolerance >= radius {
@@ -145,7 +150,7 @@ fn side_contour(
         if !blunt.contains(&i) && !straight && sweep * side > 0.0 {
             let sides = (sweep.abs() / step).ceil().max(1.0) as usize;
             if out.len().saturating_add(sides) >= limit {
-                return Err(OffsetError::Boolean(BooleanError::TooComplex));
+                return Err(too_many(out.len().saturating_add(sides), limit));
             }
             for k in 0..=sides {
                 out.push(at(start + sweep * k as f64 / sides as f64));
@@ -158,7 +163,7 @@ fn side_contour(
             out.push(at(a2 - std::f64::consts::FRAC_PI_2 * side));
         }
         if out.len() > limit {
-            return Err(OffsetError::Boolean(BooleanError::TooComplex));
+            return Err(too_many(out.len(), limit));
         }
     }
     Ok(out)
@@ -177,12 +182,13 @@ fn fill(contours: &[Vec<Pt>], options: &OffsetOptions) -> Result<Region, OffsetE
         total = total.saturating_add(c.len());
     }
     if total > limit {
-        return Err(OffsetError::Boolean(BooleanError::TooComplex));
+        return Err(too_many(total, limit));
     }
     Ok(fill_positive(
         contours,
         options.boolean.grid,
         options.boolean.max_edges.saturating_mul(PIECE_FACTOR),
+        options.boolean.max_ms,
     )?)
 }
 
@@ -315,7 +321,7 @@ fn stroke_once(
         // round ends: a disc at each end (a path of one point is only the disc)
         let sides = ((std::f64::consts::TAU / step).ceil() as usize).max(8);
         if sides > limit {
-            return Err(OffsetError::Boolean(BooleanError::TooComplex));
+            return Err(too_many(sides, limit));
         }
         let disc = |c: Pt| {
             (0..sides)
@@ -572,12 +578,17 @@ mod tests {
             },
             ..opts()
         };
-        let refused = Err(OffsetError::Boolean(BooleanError::TooComplex));
+        let refused = |r: Result<Region, OffsetError>| {
+            matches!(
+                r,
+                Err(OffsetError::Boolean(BooleanError::TooComplex { .. }))
+            )
+        };
         let circle = Region::regular_polygon((0.0, 0.0), 1.0, 9);
-        assert_eq!(offset(&circle, 0.5, &few), refused);
+        assert!(refused(offset(&circle, 0.5, &few)));
         let square = Region::rectangle(0.0, 0.0, 1.0, 1.0);
-        assert_eq!(offset(&square, 100.0, &few), refused);
-        assert_eq!(stroke(&[(0.0, 0.0)], 100.0, false, &few), refused);
+        assert!(refused(offset(&square, 100.0, &few)));
+        assert!(refused(stroke(&[(0.0, 0.0)], 100.0, false, &few)));
     }
 
     fn opts() -> OffsetOptions {

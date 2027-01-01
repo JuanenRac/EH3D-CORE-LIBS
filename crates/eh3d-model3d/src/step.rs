@@ -7,7 +7,7 @@
 //! places, cut into parts of one colour.
 
 use std::collections::btree_map::Entry;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::body::Body;
 use crate::step_import::{read_step_with_notes, StepLimits};
@@ -146,6 +146,17 @@ pub fn read_step(text: &str, limits: &Limits) -> Result<Model, ModelError> {
             detail: String::new(),
         });
     }
+    // once for each name: every place of a part repeats the same surface
+    let mut open = BTreeSet::new();
+    for body in &bodies {
+        if !open.contains(&body.name) && body.mesh.check_closed().is_err() {
+            open.insert(body.name.clone());
+        }
+    }
+    told.extend(open.into_iter().map(|detail| Note {
+        kind: NoteKind::OpenSolid,
+        detail,
+    }));
     Ok(Model {
         format: Format::Step,
         parts,

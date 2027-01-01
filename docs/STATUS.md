@@ -6,7 +6,7 @@ EH3D-CORE-LIBS works on a computer: the readers (Gerber, Excellon, G-code, HP-GL
 
 ## Capabilities
 
-The official state of each capability is in `REQUIREMENTS.md`. The register has 71 requirements: 66 implemented, 1 prototype, 4 planned and 0 validated. By progress: 66 done, 1 partial, 2 pending and 2 blocked. This page never states a state that `REQUIREMENTS.md` does not.
+The official state of each capability is in `REQUIREMENTS.md`. The register has 74 requirements: 69 implemented, 1 prototype, 4 planned and 0 validated. By progress: 69 done, 1 partial, 2 pending and 2 blocked. This page never states a state that `REQUIREMENTS.md` does not.
 
 ## Open questions
 

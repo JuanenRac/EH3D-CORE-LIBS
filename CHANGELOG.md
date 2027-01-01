@@ -4,8 +4,17 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Fixed (legacy layers and documents)
+
+- **A comment of a legacy layer no longer decides its units or format** (`eh3d-cam`): `G70`, `MOIN` or `%FS` written inside a `G04` comment are ignored.
+- **The README files name every program that uses these libraries** and no longer count three crates.
+- The code follows the lints of the current Rust toolchain.
+
 ### Changed
 
+- **The limits of the booleans (`eh3d-geometry`):** `BooleanError::TooComplex` carries the `edges` reached and the `limit`, the new `BooleanError::TooSlow` and `BooleanOptions::max_ms` (30 seconds) bound the time, and `max_edges` is 100000 by default (it was 20000), which also raises the bounds of the offsets. The edges are counted before the rings are turned, and only edges that are near each other are compared, so a copper plane with hundreds of holes is worked out.
+- **A STEP solid that is not closed is loaded with a note (`eh3d-model3d`):** the new `NoteKind::OpenSolid` names the solid.
+- **Pads drawn by a macro aperture have a mask opening (`eh3d-cam`):** the new `mask::openings_from_gerber` reads the file of the copper layer and opens every shape of every flash. `openings` of a scene is unchanged: a scene does not say which regions are pads.
 - **The minimum Rust version is 1.88 for the whole workspace:** it said 1.75, which does not build it; two crates already said 1.88.
 - **A writer refuses units other than those of the file (`eh3d-writer-gerber`, `eh3d-writer-excellon`):** the numbers were written as they are under the other unit. Both `WriteError` enums have the new variant `UnitsMismatch`. The options still give the units of a file that declares none.
 - **Post-processor rules must carry their value (`eh3d-post`):** a `spindle_cw` or `spindle_ccw` without `{speed}`, or a `tool_change` without `{tool}`, is refused.

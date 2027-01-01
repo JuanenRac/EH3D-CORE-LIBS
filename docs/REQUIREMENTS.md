@@ -2,7 +2,7 @@
 
 This register is the single source of the state of each capability: `STATUS.md` and the README files cite it and never state a state that it does not. A state is one of `planned`, `prototype`, `implemented` and `validated`. `validated` means that a person has run the capability on a real machine and the evidence of the manifest says `bench` or `field`; nothing here is validated, because these are libraries that read and write files: they have been tried with test files, damaged files and generated cases on a computer, not on a collection of real production files, and nothing here talks to a machine.
 
-The register has 71 requirements: 66 implemented, 1 prototype, 4 planned and 0 validated. By progress: 66 done, 1 partial, 2 pending and 2 blocked. High coverage is not proof of correctness, so each row says how it is checked: the test that names it, and what it shows.
+The register has 74 requirements: 69 implemented, 1 prototype, 4 planned and 0 validated. By progress: 69 done, 1 partial, 2 pending and 2 blocked. High coverage is not proof of correctness, so each row says how it is checked: the test that names it, and what it shows.
 
 ## How to read the register
 
@@ -125,3 +125,6 @@ The check is `crates/eh3d-parser-common/tests/reqs.rs`: it reads this table, fin
 | CLIB-069 | A straight fill of closed shapes with a tool, in any unit or on whole units. | implemented | done | host-test | `crates/eh3d-geometry/tests/fill::no_point_of_a_cut_is_closer_to_an_outline_than_the_radius` | No program of the suite uses it yet. |
 | CLIB-070 | The canned cycles G73, G84, G85, G86 and G89 are followed only when asked for. | implemented | done | host-test | `crates/eh3d-parser-gcode/tests/more_cycles::the_other_ways_of_walking_a_program_read_these_cycles_as_before` | Traces worked out by hand, not run on a machine. |
 | CLIB-071 | Built-in post-processor rules for LinuxCNC and Marlin. | implemented | done | host-test | `crates/eh3d-post/tests/post::the_programs_for_linuxcnc_and_marlin_are_read_back` | Written from public documentation, not run on a controller. |
+| CLIB-072 | A boolean past its limits is refused with the figures, and a copper plane with hundreds of holes is worked out. | implemented | done | host-test | `crates/eh3d-geometry/tests/boolean_limits::a_refusal_for_too_many_edges_says_both_figures` | No partial result: the caller has to say what it could not work out. |
+| CLIB-073 | Every shape of a pad drawn by a macro aperture has a mask opening. | implemented | done | host-test | `crates/eh3d-cam/tests/mask::a_pad_drawn_by_a_macro_has_a_mask_opening` | Only from the file of the copper layer. |
+| CLIB-074 | A STEP solid that is not closed is loaded with a note. | implemented | done | host-test | `crates/eh3d-model3d/tests/step::a_solid_with_a_face_missing_is_loaded_and_noted_as_open` | Files written for the tests only. |
