@@ -10,7 +10,7 @@ EH3D-CORE-LIBS: the readers and writers of Gerber, Excellon and G-code, the 2D g
 
 ## 2. Build and test
 
-- The workspace needs a stable Rust toolchain (1.75 or newer, pinned in `rust-toolchain.toml`) and has no dependencies outside the standard library.
+- The workspace needs a stable Rust toolchain (1.88 or newer, pinned in `rust-toolchain.toml`) and has no dependencies outside the standard library.
 - Run before every commit, with the same flags as the CI: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`, `python -I tools/ci_validate.py` and `python tools/make_structure.py --check --readmes`.
 - `EH3D_REGENERATE=1 cargo test` rewrites the summaries of the golden files so that a change shows in the diff; read the diff before committing it.
 - A heavy build runs in the CI, not on a machine that is short of memory; a change that adds a file adds it to `docs/structure.json` and regenerates the tree and the picture.

@@ -139,7 +139,7 @@ pub fn straight_fill(rings: &[&[Pt]], how: &StraightFill) -> Result<Vec<[Pt; 2]>
             .filter_map(|&(a, b)| near(a, b, y, clear))
             .collect();
         banned.sort_by(|p, q| p.0.total_cmp(&q.0));
-        for inside in crossings.chunks_exact(2) {
+        for inside in crossings.as_chunks::<2>().0 {
             let mut from = inside[0];
             let end = (f64::INFINITY, f64::INFINITY);
             for &(lo, hi) in banned.iter().chain([&end]) {

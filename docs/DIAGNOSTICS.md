@@ -20,7 +20,7 @@ The codes are the constants of `eh3d_parser_common::codes` (re-exported by the t
 | `text-after-end` | Excellon, G-code, Gerber | Warning / Error | Text or blocks after the end of the program. An error in G-code: a controller runs what it is sent and it was not looked at. In Gerber the commands after `M02` are still read. |
 | `incremental-unsupported` | G-code, Excellon | Error | Incremental coordinates that the reader cannot follow (G-code `G91`; in Excellon, an `ICI` that is neither `ON` nor `OFF`). The Gerber and Excellon readers follow `G91`, `FS ... I` and `ICI,ON` with a `deprecated-command` warning. |
 | `deprecated-command` | Gerber, Excellon | Info or Warning | A deprecated command that was ignored or read as its replacement (in Gerber also the image parameters `IP`, `OF`, `SF`, `MI`, `IR`, `AS` and incremental coordinates; in Excellon `G91` and `ICI,ON`). |
-| `command-ignored` | Gerber, Excellon | Info or Warning | A known command with no effect on the result was ignored. In Excellon also a zero set (`G92`, `G93`) at zero, and the position written on the end line (`M00`, `M30` with X or Y), which is not a hole (Warning). |
+| `command-ignored` | Gerber, Excellon | Info or Warning | A known command with no effect on the result was ignored. In Excellon also a zero set (`G92`, `G93`) at zero, and the position written on the end line (`M00`, `M30` with X or Y), which is not a hole (Warning). Also an `M15` while the tool is already down: the route goes on (Warning). |
 | `too-many-diagnostics` | Gerber, Excellon | Error | The file has more diagnostics than the reader keeps (100000); the rest are dropped. The notices `format-assumed`, `zeros-assumed`, `drill-mode-assumed` and the limit that stopped the reading are kept anyway. |
 | `command-unsupported` | Gerber | Warning | A known command with no effect on the geometry that was ignored. |
 | `geometry-command-unsupported` | Gerber, Excellon | Error | A command that changes the geometry and is not supported (in Excellon, a repeat `R<n>`, a pattern offset `M02` with a coordinate, a zero set `G92`/`G93` away from zero, swapped or mirrored axes `M70`/`M80`/`M90`, or a route of limited depth `M14`): in Gerber, the deprecated knock-out (`KO`) and plot film (`PF`) commands. |
@@ -48,7 +48,7 @@ The codes are the constants of `eh3d_parser_common::codes` (re-exported by the t
 | `aperture-macro-undefined` | Gerber | Warning | `AD`: the macro is not defined before its use. |
 | `aperture-template-missing` | Gerber | Error | `AD`: no template. |
 | `aperture-size-negative` | Gerber | Warning | `AD`: a negative size. |
-| `aperture-redefined` | Gerber | Warning | `AD`: the aperture is defined twice; the last one wins. |
+| `aperture-redefined` | Gerber | Warning or Error | `AD`: the aperture is defined twice; the last one wins. It is an error when a command had already selected it and the shape changes, or when a macro that an aperture uses is defined again with another body. |
 | `aperture-not-selected` | Gerber | Error | A flash or a draw comes before any aperture is selected. |
 | `aperture-undefined` | Gerber | Error or Warning | An aperture is used or selected without a definition. |
 | `step-repeat-invalid` | Gerber | Error | `SR` with a bad value or without X, Y, I and J. |
@@ -97,7 +97,7 @@ The codes are the constants of `eh3d_parser_common::codes` (re-exported by the t
 | `tool-number-invalid` | G-code | Error | A tool number that is not a whole number was ignored. |
 | `implied-rapid` | G-code | Warning | An axis word before any `G0`-`G3` was taken as a rapid. |
 | `arc-radius-unreachable` | G-code | Error | An arc with a radius that does not reach was drawn as a line. |
-| `arc-radius-mismatch` | G-code | Error | An arc given by its centre (`I`/`J`) whose radius at the start and at the end differ by more than a controller accepts (0.005 mm and 0.1 % of the radius, or 0.5 mm). |
+| `arc-radius-mismatch` | G-code, Gerber | Error (G-code), Warning (Gerber) | An arc given by its centre (`I`/`J`) whose radius at the start and at the end differ by more than a controller accepts (0.005 mm and 0.1 % of the radius, or 0.5 mm). In Gerber, a multi quadrant arc whose ends differ in distance from the centre by more than 1 % of the radius. |
 | `program-too-long` | G-code | Error | The program has more blocks than the reader keeps (5000000 by default); the rest were not read. Also a canned cycle that would take the moves of all the cycles past `MAX_CYCLE_MOVES` (2000000): that block moved nothing. |
 | `units-suspect` | Excellon | Warning | The file declares no units and the holes span less than 5 units: it may be in inches. |
 | `units-forced` | Excellon | Warning | The caller gave units (`parse_with_units`) and the file declares other ones: the ones given are used. |
@@ -125,7 +125,7 @@ The codes are the constants of `eh3d_parser_common::codes` (re-exported by the t
 | `post-value-invalid` | Post-processor | Error | A position, feed, speed or wait that is not finite, or a cut with no feed. No program is written. |
 | `post-arc-invalid` | Post-processor | Error | An arc whose two ends are not at the same distance from its centre, or that cannot be told from a whole circle in three decimals. No program is written. |
 | `post-line-too-long` | Post-processor | Error | A line would be longer than `max_line_length` of the rules. No program is written. |
-| `hpgl-number-invalid` | HP-GL | Warning | A field of a plotter command is not a number and was left out. |
+| `hpgl-number-invalid` | HP-GL | Error or Warning | A field of a plotter command is not a number: the rest of the command is left out (Error). A command with more fields than the limit, or a pen outside 0 to 255 (Warning). |
 | `hpgl-coordinates-odd` | HP-GL | Warning | A position command (`PU`, `PD`, `PA`, `PR`) has a coordinate without its pair; the last one was left out. |
 | `hpgl-geometry-unfollowed` | HP-GL | Error | A command that changes what is cut (a rotation, a rectangle, a polygon, a window, a character) is not followed: the paths after it may be in another place. Also numbers that belong to no command: they were left out. |
 | `hpgl-scaling-misread` | HP-GL | Error | A scaling (`SC`, `IP`) is not applied as it is written: it has not its four values, or user units are drawn with no `IP` to lay them on. Coordinates are read as plotter units. |

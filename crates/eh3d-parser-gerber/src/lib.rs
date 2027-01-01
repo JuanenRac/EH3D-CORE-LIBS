@@ -386,6 +386,8 @@ struct State {
     quadrant: QuadrantMode,
     in_region: bool,
     aperture: Option<u32>,
+    /// The aperture numbers that a command has selected.
+    selected: std::collections::BTreeSet<u32>,
     /// The last D01, D02 or D03: coordinates without a D code of their own (old files) repeat it.
     last_d: Option<u32>,
     /// The end point of the last move, flash, line or arc.
@@ -539,6 +541,9 @@ impl State {
         }
         self.total_commands += 1;
         match &op {
+            Operation::SelectAperture(number) => {
+                self.selected.insert(*number);
+            }
             Operation::Move { to } => self.last_point = Some(*to),
             Operation::Flash { at } => self.last_point = Some(*at),
             Operation::Line { to, .. } | Operation::Arc { to, .. } => self.last_point = Some(*to),
@@ -617,6 +622,7 @@ pub fn parse_with_limits(text: &str, limits: &ParseLimits) -> GerberFile {
         last_point: None,
         diagnostics_cut: false,
         aperture: None,
+        selected: std::collections::BTreeSet::new(),
     };
     // Read by bytes: every character that decides anything (`%`, `*`, a line end) is ASCII, so
     // the positions below are always on a character boundary and the text is not copied.
@@ -692,14 +698,14 @@ pub fn parse_with_limits(text: &str, limits: &ParseLimits) -> GerberFile {
             }
             if !block.is_empty() {
                 // (the padding of an old file, such as a Ctrl-Z or NUL bytes, is not a command)
-                if !block.starts_with("G04")
+                if comment_text(&block).is_none()
                     && block != "M02"
                     && block.contains(|c: char| c.is_ascii_alphanumeric())
                 {
                     st.note_after_end(start_line);
                 }
                 // a comment is not split into words, so its length costs nothing
-                let comment = block.starts_with("G04") && !block.starts_with("G04#@!");
+                let comment = comment_text(&block).is_some_and(|t| !t.starts_with("#@!"));
                 if block.len() > MAX_BLOCK_CHARS && !comment {
                     st.limit_hit(start_line, "a block is longer than the limit");
                 } else {
@@ -786,6 +792,15 @@ fn extended(st: &mut State, body: &str, line: usize) {
             st.limit_hit(line, "more lines of aperture macros than the limit");
         } else if st.charge_macro(name, macro_size(&body), line) {
             st.macro_lines += body.len();
+            let changes = st.file.macros.get(name).is_some_and(|old| old.body != body);
+            if changes && st.macro_users.get(name).is_some_and(|&users| users > 0) {
+                st.diag(
+                    line,
+                    Severity::Error,
+                    codes::APERTURE_REDEFINED,
+                    "AM: a macro that an aperture uses is defined again with another body",
+                );
+            }
             st.file.macros.insert(
                 name.to_owned(),
                 MacroDefinition {
@@ -1351,10 +1366,21 @@ fn aperture_definition(st: &mut State, rest: &str, line: usize) {
         st.limit_hit(line, "more apertures than the limit");
         return;
     }
+    let changes = st
+        .file
+        .apertures
+        .get(&number)
+        .is_some_and(|old| *old != aperture);
     if st.file.apertures.insert(number, aperture).is_some() {
+        // what was drawn with the number would be drawn with another shape
+        let severity = if changes && st.selected.contains(&number) {
+            Severity::Error
+        } else {
+            Severity::Warning
+        };
         st.diag(
             line,
-            Severity::Warning,
+            severity,
             codes::APERTURE_REDEFINED,
             format!("AD: D{number} is defined twice; the last definition wins"),
         );
@@ -1454,9 +1480,28 @@ fn words(block: &str) -> Vec<(char, String)> {
     out
 }
 
+/// What follows the code of a comment (`G04`, or `G4`, with or without a line number before it), or `None` when
+/// the block is not a comment.
+fn comment_text(block: &str) -> Option<&str> {
+    let code = match block.strip_prefix('N') {
+        Some(numbered) => {
+            let after = numbered.trim_start_matches(|c: char| c.is_ascii_digit());
+            if after.len() == numbered.len() {
+                return None;
+            }
+            after
+        }
+        None => block,
+    };
+    code.strip_prefix("G04").or_else(|| {
+        code.strip_prefix("G4")
+            .filter(|rest| !rest.starts_with(|c: char| c.is_ascii_digit()))
+    })
+}
+
 fn function_block(st: &mut State, block: &str, line: usize) {
     // some programs (KiCad before X2 was accepted everywhere) write the attributes as comments: G04 #@! TF.FileFunction,...
-    if let Some(rest) = block.strip_prefix("G04#@!") {
+    if let Some(rest) = comment_text(block).and_then(|t| t.strip_prefix("#@!")) {
         if let Some((kind, rest)) = ["TF", "TA", "TO", "TD"]
             .iter()
             .find_map(|k| rest.strip_prefix(k).map(|r| (*k, r)))
@@ -1465,7 +1510,7 @@ fn function_block(st: &mut State, block: &str, line: usize) {
         }
         return;
     }
-    if block.starts_with("G04") {
+    if comment_text(block).is_some() {
         return;
     }
     let words = words(block);
@@ -1648,6 +1693,18 @@ fn function_block(st: &mut State, block: &str, line: usize) {
                     "an arc (G02/G03) has neither I nor J: it has no centre",
                 );
             }
+            if st.mode != Mode::Linear
+                && st.quadrant == QuadrantMode::Multi
+                && (i.is_some() || j.is_some())
+                && radii_differ(from, to, (i.unwrap_or(0.0), j.unwrap_or(0.0)))
+            {
+                st.diag(
+                    line,
+                    Severity::Warning,
+                    codes::ARC_RADIUS_MISMATCH,
+                    "an arc ends at another distance from its centre than it starts",
+                );
+            }
             let op = match st.mode {
                 Mode::Linear => Operation::Line { from, to },
                 mode => Operation::Arc {
@@ -1703,6 +1760,15 @@ fn current_point(st: &mut State, line: usize, _words: &[(char, String)]) -> Opti
         );
     }
     last
+}
+
+/// Whether the two ends of an arc are at clearly different distances from its centre: more than a hundredth of
+/// the radius, and more than what the rounding of the coordinates explains.
+fn radii_differ(from: Point, to: Point, offset: (f64, f64)) -> bool {
+    let centre = (from.x + offset.0, from.y + offset.1);
+    let start = offset.0.hypot(offset.1);
+    let end = (to.x - centre.0).hypot(to.y - centre.1);
+    (start - end).abs() > (start * 0.01).max(0.002)
 }
 
 fn g_code(st: &mut State, digits: &str, line: usize) {

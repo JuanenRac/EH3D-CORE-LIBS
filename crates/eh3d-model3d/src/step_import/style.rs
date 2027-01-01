@@ -21,7 +21,7 @@
 //! * the layers of a solid are those that list the solid itself or one of its styled items, in the
 //!   order of the file, each once, and no more than [`MAX_LAYERS`] of them;
 //! * the colour of a styled `MAPPED_ITEM` is that of the places it makes, read only when the
-//!   placements are (`mesh.step_place_occurrences`); see the module `mapped`.
+//!   placements are (`StepLimits::place`); see the module `mapped`.
 //!
 //! Reading the styles never fails the reading of the solids.
 

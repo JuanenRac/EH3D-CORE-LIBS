@@ -70,6 +70,7 @@ jobs:
   consumers-list:
     name: Repositories that depend on this one
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     outputs:
       repos: ${{ steps.find.outputs.repos }}
     steps:
@@ -141,7 +142,9 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
-      - name: Check out the consumer and its other siblings at main
+      # a consumer names in SIBLING_REFS the tag or commit of each sibling its own CI builds with; taking main instead fails on a
+      # sibling change that has not reached main yet, or has moved past what the consumer follows, and neither comes from here
+      - name: Check out the consumer at main and its other siblings as its own CI does
         shell: bash
         env:
           CONSUMER: ${{ matrix.repo }}
@@ -149,20 +152,43 @@ jobs:
           python - <<'PY'
           import json
           import os
+          import re
           import subprocess
           from pathlib import Path
 
           owner, me = os.environ["GITHUB_REPOSITORY"].split("/")
           consumer = os.environ["CONSUMER"]
+
+
+          def git(*args):
+              subprocess.run(["git", *args], check=True)
+
+
+          def check_out(repo, ref=None):
+              url = f"https://github.com/{owner}/{repo}.git"
+              if ref is None:
+                  git("clone", "--quiet", "--depth", "1", url, repo)
+                  return
+              if not re.fullmatch(r"[0-9A-Za-z][0-9A-Za-z._/-]*", ref):
+                  raise SystemExit(f"SIBLING_REFS of {consumer} names a reference that is not one: {ref!r}")
+              git("init", "--quiet", repo)
+              git("-C", repo, "fetch", "--quiet", "--depth", "1", url, ref)
+              git("-C", repo, "-c", "advice.detachedHead=false", "checkout", "--quiet", "FETCH_HEAD")
+              print(f"{repo} at {ref}")
+
+
+          check_out(consumer)
+          workflow = Path(consumer, ".github", "workflows", "rust.yml")
+          named = re.search(r'SIBLING_REFS:[ \t]*"([^"\n]+)"', workflow.read_text(encoding="utf-8")) if workflow.is_file() else None
+          refs = dict(item.split("=", 1) for item in named.group(1).split()) if named else {}
           pending, seen = [consumer], {me, consumer}
-          subprocess.run(["git", "clone", "--quiet", "--depth", "1", f"https://github.com/{owner}/{consumer}.git", consumer], check=True)
           while pending:
               manifest = json.loads(Path(pending.pop(), "eh3d.project.json").read_text(encoding="utf-8"))
               for dep in manifest.get("depends_on") or []:
                   if dep in seen:
                       continue
                   seen.add(dep)
-                  subprocess.run(["git", "clone", "--quiet", "--depth", "1", f"https://github.com/{owner}/{dep}.git", dep], check=True)
+                  check_out(dep, refs.get(dep))
                   pending.append(dep)
           PY
       - name: Rust toolchain

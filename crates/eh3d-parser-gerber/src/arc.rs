@@ -109,8 +109,9 @@ pub fn arc_geometry(
                 } else {
                     sweep_between(a0, angle(center, to), clockwise)
                 };
-                // an arc of one quadrant spans at most a quarter of a turn (a little more for rounding)
-                if sweep.abs() > TWO_PI / 4.0 * (1.0 + 1e-6) {
+                // an arc of one quadrant spans at most a quarter of a turn; the coordinates of a file are rounded, so
+                // one degree more is taken
+                if sweep.abs() > TWO_PI / 360.0 * 91.0 {
                     continue;
                 }
                 let candidate = ArcGeometry {

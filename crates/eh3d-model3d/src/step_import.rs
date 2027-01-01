@@ -13,23 +13,23 @@
 //! edges (`LINE`) and arcs of circles (`CIRCLE`) or by a `POLY_LOOP`, with holes in the planes as
 //! further bounds and with the voids of a `BREP_WITH_VOIDS`. The unit of the file (millimetre,
 //! centimetre, metre, micron or inch) is read from its length unit and every coordinate is rounded
-//! to a whole nanometre. A curve becomes straight pieces (`mesh.step_segments_per_turn` for each
+//! to a whole nanometre. A curve becomes straight pieces (`Limits::segments_per_turn` for each
 //! whole turn), so a curved face is flat pieces and its volume is that of the pieces; which shapes
 //! of a curved face are read is told in the module `step_curved`.
 //! A whole ball or a whole torus (one face, bounded by one vertex of the surface, the seam of the
 //! ball or the four seam edges of the torus) is only read when the sense of the face and of the
-//! shell put the material inside; the other side is refused with `PHOENIX-CAD-070` (see the module
+//! shell put the material inside; the other side is refused with `step-side` (see the module
 //! `step_round`, which also gives the exact volume, centre of mass and inertia of such a solid).
 //!
 //! Faces on B-spline surfaces (`B_SPLINE_SURFACE_WITH_KNOTS`, with the weights of a
 //! `RATIONAL_B_SPLINE_SURFACE`) and edges on B-spline curves (`B_SPLINE_CURVE_WITH_KNOTS`, with the
 //! weights of a `RATIONAL_B_SPLINE_CURVE`) are read too: they are evaluated as the NURBS of the
 //! theory and cut into pieces no farther from the curve or the surface than
-//! `mesh.step_spline_tolerance_um`, as the module `step_spline` tells. Their degree, their
+//! `SplineLimits::tolerance_um`, as the module `step_spline` tells. Their degree, their
 //! number of control points and of knots and the pieces of a curve are limited by the settings
-//! (`mesh.step_spline_max_degree`, `mesh.step_spline_max_control`, `mesh.step_spline_max_knots` and
-//! `mesh.step_spline_max_pieces`); a B-spline that is not valid is refused with `PHOENIX-CAD-072`
-//! and one that goes over a limit with `PHOENIX-CAD-073`.
+//! (`SplineLimits::max_degree`, `SplineLimits::max_control`, `SplineLimits::max_knots` and
+//! `SplineLimits::max_pieces`); a B-spline that is not valid is refused with `step-spline`
+//! and one that goes over a limit with `step-spline-limit`.
 //!
 //! Every solid keeps all the names the file gives it (its own, that of its representation, of its
 //! product and of the occurrences of an assembly that place it) and is shown by one that is
@@ -46,12 +46,12 @@
 //! and nothing is left out, so a file that is read is the whole of what it holds.
 //!
 //! The size of the file, the number of its entities, the number of its faces and the number of
-//! triangles are limited by the settings (`mesh.step_max_kib`, `mesh.step_max_entities`,
-//! `mesh.step_max_faces` and `mesh.max_triangles`), and a file that goes over a limit is refused
+//! triangles are limited by the settings (`Limits::max_bytes`, `Limits::max_step_entities`,
+//! `Limits::max_step_faces` and `Limits::max_triangles`), and a file that goes over a limit is refused
 //! before the rest of it is looked at.
 
 use std::cell::{Cell, RefCell};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::f64::consts::TAU;
 
 use crate::body::Body;
@@ -451,10 +451,40 @@ fn unit_nm(entity: &Entity) -> Option<f64> {
     None
 }
 
-/// The unit of length of the file in nanometres: the first length unit it names, millimetres when
-/// it names none.
+/// The units that the representation contexts of the file assign to their coordinates.
+fn context_units(map: &BTreeMap<usize, Entity>) -> BTreeSet<usize> {
+    let mut out = BTreeSet::new();
+    for e in map.values() {
+        for a in &e.args {
+            let Arg::Typed(name, values) = a else {
+                continue;
+            };
+            if name == "GLOBAL_UNIT_ASSIGNED_CONTEXT" {
+                if let Some(Arg::List(units)) = values.first() {
+                    out.extend(units.iter().filter_map(|u| match u {
+                        Arg::Ref(r) => Some(*r),
+                        _ => None,
+                    }));
+                }
+            }
+        }
+    }
+    out
+}
+
+/// The unit of length of the file in nanometres: the one its representation contexts assign, or
+/// the one it names when no context says, millimetres when it names none. A file with several
+/// units of length is refused, since its coordinates are read with one.
 fn length_unit(map: &BTreeMap<usize, Entity>) -> Result<f64, String> {
+    let assigned = context_units(map);
+    let of_contexts = assigned
+        .iter()
+        .any(|id| map.get(id).and_then(unit_nm).is_some());
+    let mut found: Option<f64> = None;
     for (id, e) in map {
+        if of_contexts && !assigned.contains(id) {
+            continue;
+        }
         let names_length = e.name == "LENGTH_UNIT"
             || e.name == "SI_UNIT"
             || e.name == "CONVERSION_BASED_UNIT"
@@ -463,7 +493,13 @@ fn length_unit(map: &BTreeMap<usize, Entity>) -> Result<f64, String> {
                 .any(|a| matches!(a, Arg::Typed(n, _) if n == "LENGTH_UNIT"));
         if names_length {
             if let Some(nm) = unit_nm(e) {
-                return Ok(nm);
+                if found.is_some_and(|other| other != nm) {
+                    return Err(format!(
+                        "#{id}: the file has several units of length, and only one can be read"
+                    ));
+                }
+                found = Some(nm);
+                continue;
             }
             if e.args
                 .iter()
@@ -475,7 +511,7 @@ fn length_unit(map: &BTreeMap<usize, Entity>) -> Result<f64, String> {
             }
         }
     }
-    Ok(1.0e6)
+    Ok(found.unwrap_or(1.0e6))
 }
 
 /// The radians of one unit of the angles of the file: degrees when it names them.
@@ -510,7 +546,9 @@ struct Reader<'a> {
     /// The corners that the edges may still give: a file cannot ask for more than its triangles
     /// could use, however often it names an edge.
     corners_left: Cell<usize>,
-    /// The most corners of one loop, and the time the whole reading may take.
+    /// The corners that the loops of the face being read have given so far.
+    face_corners: Cell<usize>,
+    /// The most corners of one face, and the time the whole reading may take.
     max_face_corners: usize,
     started: std::time::Instant,
     max_ms: u64,
@@ -726,6 +764,32 @@ impl Reader<'_> {
         Ok(out)
     }
 
+    /// Counts the corners a loop gives against what the face and the whole file may have, and
+    /// looks at the time.
+    fn take_corners(&self, count: usize, id: usize) -> Result<(), String> {
+        let of_face = self.face_corners.get().saturating_add(count);
+        self.face_corners.set(of_face);
+        if of_face > self.max_face_corners {
+            return Err(format!(
+                "#{id}: the loops of the face have more than the {} corners of a face that the settings allow",
+                self.max_face_corners
+            ));
+        }
+        let left = self
+            .corners_left
+            .get()
+            .checked_sub(count)
+            .ok_or("the file has more corners than the triangles that the settings allow")?;
+        self.corners_left.set(left);
+        if self.started.elapsed().as_millis() > u128::from(self.max_ms) {
+            return Err(format!(
+                "the reading took longer than the {} ms that the settings allow (max_ms)",
+                self.max_ms
+            ));
+        }
+        Ok(())
+    }
+
     /// The corners of a loop in the order it is walked.
     fn loop_points(&self, id: usize) -> Result<Vec<P3>, String> {
         let e = self.entity(id)?;
@@ -738,6 +802,7 @@ impl Reader<'_> {
                         self.max_face_corners
                     ));
                 }
+                self.take_corners(points.len(), id)?;
                 points.into_iter().map(|p| self.point_nm(p)).collect()
             }
             "EDGE_LOOP" => {
@@ -762,23 +827,8 @@ impl Reader<'_> {
                             ));
                         }
                     }
-                    let left = self.corners_left.get().checked_sub(along.len()).ok_or(
-                        "the file has more corners than the triangles that the settings allow",
-                    )?;
-                    self.corners_left.set(left);
+                    self.take_corners(along.len(), id)?;
                     corners.append(&mut along);
-                    if corners.len() > self.max_face_corners {
-                        return Err(format!(
-                            "#{id}: the loop has more than the {} corners of a face that the settings allow",
-                            self.max_face_corners
-                        ));
-                    }
-                    if self.started.elapsed().as_millis() > u128::from(self.max_ms) {
-                        return Err(format!(
-                            "the reading took longer than the {} ms that the settings allow (max_ms)",
-                            self.max_ms
-                        ));
-                    }
                     last_end = Some(end);
                 }
                 if corners.first().copied() != last_end {
@@ -933,6 +983,7 @@ fn add_face(
     side: Side,
 ) -> Result<(), String> {
     *faces_seen += 1;
+    r.face_corners.set(0);
     if r.started.elapsed().as_millis() > u128::from(r.max_ms) {
         return Err(format!(
             "the reading took longer than the {} ms that the settings allow (max_ms)",
@@ -1558,6 +1609,7 @@ fn read_all(text: &str, limits: &StepLimits) -> Result<(Vec<Solid>, StepNotes), 
         segments: limits.segments_per_turn,
         spline: limits.spline,
         corners_left: Cell::new(limits.max_triangles.saturating_mul(6).saturating_add(64)),
+        face_corners: Cell::new(0),
         max_face_corners: limits.max_face_corners,
         started: std::time::Instant::now(),
         max_ms: limits.max_ms,

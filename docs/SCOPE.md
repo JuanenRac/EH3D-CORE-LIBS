@@ -4,12 +4,13 @@ Status: **host-test**. EH3D-CORE-LIBS holds the readers and the writers of the f
 
 ## Purpose
 
-The one place where the files of the suite are read: three readers with no dependencies that never panic and report what they could not understand as diagnostics with line numbers, two writers whose output is the same bytes for the same content, the geometry of a layer, the exact distance on a grid, and the pure CAM (isolation, forced and fill passes, design rules, alignment, mask openings) that draws nothing, reads no file and writes no G-code.
+The one place where the files of the suite are read: readers of Gerber, Excellon, G-code, HP-GL plots and STEP and VRML models that never panic and report what they could not understand as diagnostics with line numbers, two writers whose output is the same bytes for the same content, the geometry of a layer, the exact distance on a grid, and the pure CAM (isolation, forced and fill passes, design rules, alignment, mask openings) that draws nothing, reads no file and writes no G-code.
 
 ## What it does
 
 * Reads Gerber RS-274X layers (units, coordinate format with its zero suppression, apertures and macros, blocks, regions, step and repeat, transformations and the attributes of X2 and X3) and refuses a coordinate wider than its format instead of guessing.
 * Reads Excellon drill files (tools, holes, slots, simple routes with arcs, metric or inches, leading or trailing zeros) and G-code (words, comments, line numbers, Marlin checksums and the modal state of the GRBL, Marlin and PlanetCNC dialects, with every motion in absolute millimetres, arcs included).
+* Reads HP-GL plot files into the paths of each pen, and STEP and VRML files into coloured triangles.
 * Gives every diagnostic a severity, a stable code and the line of the file, and goes on reading; a file above the size limit is refused and a text that is not UTF-8 is read as Latin-1 with a warning.
 * Writes Gerber X2 and Excellon files without dates or versions, so the same content gives the same bytes, and a header and numbers for G-code in one way.
 * Turns layers and drill files into shapes in millimetres, computes the booleans of regions with holes, offsets, thick lines, simplification and arc recovery, and the exact Euclidean distance on a grid.

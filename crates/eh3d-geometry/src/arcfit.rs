@@ -163,6 +163,10 @@ pub fn recover_arcs(points: &[Pt], settings: &ArcRecovery) -> Vec<Piece> {
                 };
                 // the sweep of the chain: the sum of its turns, which is below a full circle
                 sweep = sweep.rem_euclid(std::f64::consts::TAU);
+                // a chain that ends where it starts went round the whole circle
+                if sweep < 1e-9 {
+                    sweep = std::f64::consts::TAU;
+                }
                 out.push(Piece::Arc {
                     from: points[i],
                     to: points[end],

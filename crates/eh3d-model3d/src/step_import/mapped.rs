@@ -15,7 +15,7 @@
 //! target of another kind (a `CARTESIAN_TRANSFORMATION_OPERATOR_3D`, which can scale or mirror), a
 //! placement that cannot be read, a chain that turns round or goes deeper than [`MAX_DEPTH`] and a
 //! solid with more than [`MAX_PATHS`] places give no motion, and nothing is guessed in their place.
-//! These places are looked for only with `mesh.step_place_occurrences` on, and only for a solid
+//! These places are looked for only with `StepLimits::place` on, and only for a solid
 //! that no occurrence of a product places.
 //!
 //! A `MAPPED_ITEM` that a `STYLED_ITEM` paints gives its colour to the places it makes; on a path

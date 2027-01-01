@@ -508,6 +508,27 @@ pub fn label(on: &[bool], w: usize, h: usize) -> (Vec<u32>, u32) {
     (id, n)
 }
 
+/// The piece each grown cell was reached from, going out from the copper of all the pieces at once (0 outside the grown cells).
+fn owners(pieces: &[u32], grown: &[bool], w: usize, h: usize) -> Vec<u32> {
+    let mut owner = pieces.to_vec();
+    let mut queue: std::collections::VecDeque<usize> =
+        (0..w * h).filter(|&i| owner[i] != 0).collect();
+    while let Some(i) = queue.pop_front() {
+        let (x, y) = ((i % w) as isize, (i / w) as isize);
+        for (dx, dy) in [(-1, 0), (1, 0), (0, -1), (0, 1)] {
+            let (nx, ny) = (x + dx, y + dy);
+            if nx >= 0 && ny >= 0 && (nx as usize) < w && (ny as usize) < h {
+                let j = ny as usize * w + nx as usize;
+                if grown[j] && owner[j] == 0 {
+                    owner[j] = owner[i];
+                    queue.push_back(j);
+                }
+            }
+        }
+    }
+    owner
+}
+
 /// The places where separate pieces of copper are closer than `min_gap_mm`: a tool as wide as that gap cannot go between them, so the isolation would cut into the copper or leave a bridge.
 pub fn close_pieces(scene: &Scene, min_gap_mm: f64, res_mm: f64) -> Result<Vec<Closeness>, String> {
     if !(min_gap_mm.is_finite() && min_gap_mm > 0.0) {
@@ -527,39 +548,56 @@ pub fn close_pieces(scene: &Scene, min_gap_mm: f64, res_mm: f64) -> Result<Vec<C
     let (merged, merged_count) = label(&grown, bm.w, bm.h);
     // one pass over the grid, gathering what each merged piece holds (going through the whole grid
     // once per merged piece made the time grow with pieces x cells)
+    #[derive(Clone, Default)]
     struct Group {
         originals: Vec<u32>,
-        sx: f64,
-        sy: f64,
-        cells: usize,
+        /// The shortest way found from one piece to another: its length and the two cells where it changes.
+        nearest: Option<(f32, usize, usize)>,
     }
-    let mut groups: Vec<Group> = (0..merged_count)
-        .map(|_| Group {
-            originals: Vec::new(),
-            sx: 0.0,
-            sy: 0.0,
-            cells: 0,
-        })
-        .collect();
+    let mut groups: Vec<Group> = vec![Group::default(); merged_count as usize];
     for (i, &m) in merged.iter().enumerate() {
         if m == 0 {
             continue;
         }
         let g = &mut groups[m as usize - 1];
-        g.sx += (i % bm.w) as f64;
-        g.sy += (i / bm.w) as f64;
-        g.cells += 1;
         let piece = pieces[i];
         if piece != 0 && g.originals.last() != Some(&piece) {
             g.originals.push(piece);
+        }
+    }
+    // each grown cell takes the piece it was reached from; where two of them meet is between the two
+    let owners = owners(&pieces, &grown, bm.w, bm.h);
+    for (i, &owner) in owners.iter().enumerate() {
+        if owner == 0 {
+            continue;
+        }
+        let (x, y) = (i % bm.w, i / bm.w);
+        for (dx, dy) in [(1isize, 0isize), (-1, 1), (0, 1), (1, 1)] {
+            let (nx, ny) = (x as isize + dx, y as isize + dy);
+            if nx < 0 || ny < 0 || nx as usize >= bm.w || ny as usize >= bm.h {
+                continue;
+            }
+            let j = ny as usize * bm.w + nx as usize;
+            if owners[j] == 0 || owners[j] == owner {
+                continue;
+            }
+            let length = dist[i] + dist[j];
+            let g = &mut groups[merged[i] as usize - 1];
+            if !matches!(g.nearest, Some((shortest, _, _)) if shortest <= length) {
+                g.nearest = Some((length, i, j));
+            }
         }
     }
     let mut out = Vec::new();
     for mut g in groups {
         g.originals.sort_unstable();
         g.originals.dedup();
-        if g.originals.len() >= 2 {
-            let (x, y) = bm.centre(g.sx / g.cells as f64, g.sy / g.cells as f64);
+        if g.originals.len() < 2 {
+            continue;
+        }
+        if let Some((_, i, j)) = g.nearest {
+            let middle = |a: usize, b: usize| (a + b) as f64 / 2.0;
+            let (x, y) = bm.centre(middle(i % bm.w, j % bm.w), middle(i / bm.w, j / bm.w));
             out.push(Closeness {
                 x,
                 y,

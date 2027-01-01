@@ -184,8 +184,8 @@ fn prepare(region: &Region, anchor: Pt, grid: f64) -> Result<Vec<Vec<IPt>>, Bool
     let depths: Vec<usize> = rings
         .iter()
         .enumerate()
-        .map(|(i, ring)| {
-            let probe = probe_point(ring);
+        .map(|(i, _)| {
+            let probe = clear_probe(&rings, &boxes, i);
             rings
                 .iter()
                 .enumerate()
@@ -199,11 +199,48 @@ fn prepare(region: &Region, anchor: Pt, grid: f64) -> Result<Vec<Vec<IPt>>, Bool
         .collect();
     for (ring, depth) in rings.iter_mut().zip(depths) {
         let ccw = ring_area2(ring) > 0;
-        if ccw != (depth % 2 == 0) {
+        if ccw != depth.is_multiple_of(2) {
             ring.reverse();
         }
     }
     Ok(rings)
+}
+
+/// Whether the doubled point `m` lies on an edge of a ring.
+fn on_ring(ring: &[IPt], m: IPt) -> bool {
+    (0..ring.len()).any(|i| {
+        let (p, q) = (ring[i], ring[(i + 1) % ring.len()]);
+        let a = (p.0 * 2, p.1 * 2);
+        let b = (q.0 * 2, q.1 * 2);
+        cross(a, b, m) == 0
+            && m.0 >= a.0.min(b.0)
+            && m.0 <= a.0.max(b.0)
+            && m.1 >= a.1.min(b.1)
+            && m.1 <= a.1.max(b.1)
+    })
+}
+
+/// The most edges of a ring whose middle is tried as its probe.
+const PROBE_TRIES: usize = 64;
+
+/// The doubled middle of an edge of ring `i` that lies on no other ring: the longest edge, or the first of the
+/// others when rings share that one.
+fn clear_probe(rings: &[Vec<IPt>], boxes: &[[i64; 4]], i: usize) -> IPt {
+    let ring = &rings[i];
+    let longest = probe_point(ring);
+    let others = (0..ring.len().min(PROBE_TRIES)).map(|k| {
+        let (a, b) = (ring[k], ring[(k + 1) % ring.len()]);
+        (a.0 + b.0, a.1 + b.1)
+    });
+    std::iter::once(longest)
+        .chain(others)
+        .find(|&m| {
+            !rings
+                .iter()
+                .enumerate()
+                .any(|(j, other)| j != i && in_box(boxes[j], m) && on_ring(other, m))
+        })
+        .unwrap_or(longest)
 }
 
 /// The box `[min x, min y, max x, max y]` of a ring that has points.
@@ -830,18 +867,6 @@ pub(crate) fn oriented(
         return Err(BooleanError::TooComplex);
     }
     let boxes: Vec<[i64; 4]> = rings.iter().map(|r| ring_box(&r.1)).collect();
-    let on_ring = |ring: &[IPt], m: IPt| {
-        (0..ring.len()).any(|i| {
-            let (p, q) = (ring[i], ring[(i + 1) % ring.len()]);
-            let a = (p.0 * 2, p.1 * 2);
-            let b = (q.0 * 2, q.1 * 2);
-            cross(a, b, m) == 0
-                && m.0 >= a.0.min(b.0)
-                && m.0 <= a.0.max(b.0)
-                && m.1 >= a.1.min(b.1)
-                && m.1 <= a.1.max(b.1)
-        })
-    };
     let mut reverse = vec![false; rings.len()];
     for (i, (_, ring, solid)) in rings.iter().enumerate() {
         if !solid {
@@ -870,7 +895,7 @@ pub(crate) fn oriented(
                 break;
             }
         }
-        reverse[i] = (ring_area2(ring) > 0) != (depth % 2 == 0);
+        reverse[i] = (ring_area2(ring) > 0) != depth.is_multiple_of(2);
     }
     Ok(rings
         .into_iter()

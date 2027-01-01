@@ -43,6 +43,74 @@ fn crossings(contours: &[Vec<Pt>], yc: f64) -> Vec<f64> {
     xs
 }
 
+/// The stretch of the line `y = yc` that is closer than `reach` to the edge from `a` to `b` (one stretch: the
+/// places that close to an edge are a convex shape).
+fn too_close(a: Pt, b: Pt, yc: f64, reach: f64) -> Option<(f64, f64)> {
+    if yc <= a.1.min(b.1) - reach || yc >= a.1.max(b.1) + reach {
+        return None;
+    }
+    let (mut low, mut high) = (f64::INFINITY, f64::NEG_INFINITY);
+    let mut take = |x: f64| {
+        low = low.min(x);
+        high = high.max(x);
+    };
+    // round the two ends
+    for p in [a, b] {
+        let dy = yc - p.1;
+        if dy.abs() < reach {
+            let half = (reach * reach - dy * dy).sqrt();
+            take(p.0 - half);
+            take(p.0 + half);
+        }
+    }
+    // the two sides, each at the reach from the edge
+    let length = (b.0 - a.0).hypot(b.1 - a.1);
+    if length > 0.0 {
+        let (ux, uy) = ((b.0 - a.0) / length, (b.1 - a.1) / length);
+        if uy != 0.0 {
+            for side in [-reach, reach] {
+                let x = a.0 + ((yc - a.1) * ux - side) / uy;
+                let along = (x - a.0) * ux + (yc - a.1) * uy;
+                if (0.0..=length).contains(&along) {
+                    take(x);
+                }
+            }
+        }
+    }
+    (low < high).then_some((low, high))
+}
+
+/// What is left of the run from `a` to `b` on the line `y = yc` once every place closer than `reach` to an edge
+/// is taken out.
+fn clear_of_edges(contours: &[Vec<Pt>], a: f64, b: f64, yc: f64, reach: f64) -> Vec<(f64, f64)> {
+    let mut left = vec![(a, b)];
+    for c in contours {
+        for i in 0..c.len() {
+            let Some((low, high)) = too_close(c[i], c[(i + 1) % c.len()], yc, reach) else {
+                continue;
+            };
+            if left.iter().all(|&(from, to)| to <= low || from >= high) {
+                continue;
+            }
+            let mut next = Vec::with_capacity(left.len() + 1);
+            for (from, to) in left {
+                if to <= low || from >= high {
+                    next.push((from, to));
+                    continue;
+                }
+                if low - from > 1e-9 {
+                    next.push((from, low));
+                }
+                if to - high > 1e-9 {
+                    next.push((high, to));
+                }
+            }
+            left = next;
+        }
+    }
+    left
+}
+
 /// Fills the inside of the contours with lines of a tool, clipped to the copper when `copper` is given: the centre of the tool is kept where the tool lies wholly on copper (its
 /// radius plus the margin from every cell that is not copper). The lines are open runs that follow each other back and forth.
 pub fn rubout_contours(
@@ -149,32 +217,36 @@ pub fn rubout_contours(
         let xs = crossings(&shapes, yc);
         let mut runs: Vec<(f64, f64)> = Vec::new();
         for i in (0..xs.len().saturating_sub(1)).step_by(2) {
-            let (a, b) = (xs[i] + r, xs[i + 1] - r);
-            if b < a {
+            let (first, last_x) = (xs[i] + r, xs[i + 1] - r);
+            if last_x < first {
                 continue;
             }
-            match &grid {
-                None => runs.push((a, b)),
-                Some(_) => {
-                    let n = (((b - a) / f.res_mm).ceil() as usize).max(1);
-                    let mut start: Option<f64> = None;
-                    let mut last = a;
-                    for j in 0..=n {
-                        let x = a + (b - a) * j as f64 / n as f64;
-                        if allowed(x, yc) {
-                            if start.is_none() {
-                                start = Some(x);
+            // the crossings keep the ends away from the edges the line crosses; a corner or an edge near the
+            // line is kept away from here (the hair off the radius lets a line run along an edge at the radius)
+            for (a, b) in clear_of_edges(&shapes, first, last_x, yc, r - 1e-7) {
+                match &grid {
+                    None => runs.push((a, b)),
+                    Some(_) => {
+                        let n = (((b - a) / f.res_mm).ceil() as usize).max(1);
+                        let mut start: Option<f64> = None;
+                        let mut last = a;
+                        for j in 0..=n {
+                            let x = a + (b - a) * j as f64 / n as f64;
+                            if allowed(x, yc) {
+                                if start.is_none() {
+                                    start = Some(x);
+                                }
+                                last = x;
+                            } else if let Some(s) = start.take() {
+                                if last - s >= f.res_mm {
+                                    runs.push((s, last));
+                                }
                             }
-                            last = x;
-                        } else if let Some(s) = start.take() {
+                        }
+                        if let Some(s) = start {
                             if last - s >= f.res_mm {
                                 runs.push((s, last));
                             }
-                        }
-                    }
-                    if let Some(s) = start {
-                        if last - s >= f.res_mm {
-                            runs.push((s, last));
                         }
                     }
                 }

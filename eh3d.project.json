@@ -21,7 +21,7 @@
     "EH3D-COMMON"
   ],
   "build": "cargo build --release; cargo test",
-  "notes": "Functional v0.2.6: tolerant readers of Gerber RS-274X layers, Excellon drill files and G-code (a modal interpreter for the GRBL, Marlin and PlanetCNC dialects) that never panic and report what they could not understand as diagnostics with line numbers. They draw nothing, compute no toolpath and have not been tried on a collection of real production files; HP-GL and 2D geometry are planned. Nothing here has been run on a machine.",
+  "notes": "Functional v0.2.6: tolerant readers of Gerber RS-274X layers, Excellon drill files and G-code (a modal interpreter for the GRBL, Marlin and PlanetCNC dialects) that never panic and report what they could not understand as diagnostics with line numbers. They draw nothing, compute no toolpath and have not been tried on a collection of real production files; An HP-GL plot reader, a STEP and VRML model reader and the 2D geometry are also there. Nothing here has been run on a machine.",
   "native_version": {
     "file": "Cargo.toml",
     "pattern": "^version\\s*=\\s*\"(\\d+\\.\\d+\\.\\d+)\""

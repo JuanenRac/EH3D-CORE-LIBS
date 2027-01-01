@@ -200,6 +200,10 @@ impl PostRules {
                 "tool_change" => "{tool}",
                 _ => "",
             };
+            // a command without its value would be written for every speed or tool alike
+            if !placeholder.is_empty() && !value.is_empty() && !value.contains(placeholder) {
+                return Err(bad(at, format!("`{key}` does not carry {placeholder}")));
+            }
             let rest = if placeholder.is_empty() {
                 value.to_string()
             } else {
